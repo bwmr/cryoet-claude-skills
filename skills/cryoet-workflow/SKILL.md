@@ -55,8 +55,9 @@ config keeps only the server's name and a queue id.
 2. In Relay's web UI the user opens *Personal settings -> Access tokens -> New token*, names it (e.g.
    `claude-code`), and sets the access levels: **EditRun** is needed to create, configure, connect and queue jobs
    (Read only allows monitoring; Manage is only needed to delete). The token is shown once; the user copies it.
-3. The user registers the server in their own terminal, pasting the token there (suggest the `!` prefix so it runs in
-   this session without the token entering the conversation):
+3. The user registers the server in a SEPARATE terminal, pasting the token there. Do NOT suggest the `!` prefix: a
+   `!` command and its output are recorded in the conversation, which would put the token in the transcript. If a
+   server named `relay` is already registered, remove it first (`claude mcp remove relay --scope user`):
    `claude mcp add --transport http --scope user relay <url>/api/mcp --header "Authorization: Bearer <TOKEN>"`
 4. The new tools appear after the MCP connection is refreshed (`/mcp`, or restart the session). Verify by CALLING
    `list_projects` and `list_queues` on the server (a registered server is not necessarily reachable; the check table
