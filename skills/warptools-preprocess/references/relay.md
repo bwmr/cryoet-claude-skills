@@ -42,6 +42,13 @@ Aligners start fresh XMLs from the tomostars: they must hang off the import (or 
 Several aligners off one import job are the Relay equivalent of `--variant` arms (separate directories, no collisions);
 connect a CTF job (and a Reconstruct job) to each arm. Particle export (`Extract particles`) belongs to relion-refine.
 
+**Pattern B: alignment and CTF already done in another Warp project** (the usual case when tilt series were aligned and
+CTF-fitted with the direct scripts or on another machine): Tilt-series data set -> **Skip alignment** (in-process;
+field `TiltAxisAngle`, writes zero-shift metadata) -> **Import Warp metadata** (in-process; `MetadataDir` = the folder of
+that project's per-series XMLs; matched by series name) -> Reconstruct tomograms / Extract particles. No aligner and no
+CTF job runs in Relay. Check the log says `Replaced metadata for N of N`; anything less means a naming mismatch, and
+the unmatched series keep zero-shift metadata and no CTF, which silently ruins them downstream.
+
 Each job runs in `<space root>/<jobId>` with its own `processing.settings` and XMLs: there is no shared
 `warp_tiltseries` folder. Downstream jobs copy the upstream XMLs at the moment they are staged.
 Re-running a job wipes its directory (and so its XMLs, tomograms, logs); dependents keep what they already copied.
@@ -55,18 +62,25 @@ Clone a job instead of re-running it when the old result matters.
 2. Show the user the parameters and the queue, get a yes, then `queue_job` with the right `queueId`. Parameters,
    connections and consumed upstream files cannot change while a job is owned; to change them, abort and clone.
 3. Do NOT sit in a polling loop. Submit, read `get_job` once to confirm it left Building, report, and come back on the
-   user's next turn. Progress and errors: `get_job_stdout` / `get_job_stderr` (the WarpTools progress line, the hand
-   correlation, tool errors) and `get_job_log`. `get_job` has status and parameters only: no progress counts, no error
-   text, no per-series numbers. `list_job_results` is empty for every step in this chain (outputs are not downloadable).
+   user's next turn. `get_job` has status and parameters only: no progress counts, no error text, no per-series
+   numbers. `list_job_results` is empty for every step in this chain (outputs are not downloadable). Where to read:
+
+   | job | read | success line / what to check |
+   |---|---|---|
+   | Motion & CTF, Tilt-series data set, aligners, CTF, Reconstruct (WarpTools) | `get_job_stdout`, errors in `get_job_stderr` | stdout starts with `Running command <verb> with:` and the FULL flag list: check it against what you meant (`dont_invert` on the import, `dont_invert` on reconstruct, `angpix`, `tilt_exposure`, `override_axis`). It ends `Finished: N processed, M failed` (fs/ts steps) or `Successfully parsed N MDOC files, M failed` (import); N must equal the series/movie count and M be 0 |
+   | Frame-series data set, Skip alignment, Import Warp metadata, Deselect tilts (run in-process) | `get_job_log` (no stdout exists) | data set: `Found N files`, image and gain dimensions agree, `Data set imported successfully`; skip alignment: `Done: N tilt series`; import metadata: `Replaced metadata for N of N tilt series` (fewer than N = names did not match) |
+
+   The first lines of a long stdout are what `lines` cuts off: ask for enough lines (up to 1000) when you need the flag echo.
 4. After each step: check the outputs on DISK in the job directory (counts of XMLs, tomostars, `average/`,
    `reconstruction/`; `processed_items.json`, `failed_items.json`), because Relay does not surface them. Compare with the
    expected series count.
 
 Resources: `NGpus` (ask the user, within what the queue offers), `PerDevice` (default 2; AreTomo 1),
-`MemoryPerWorker` (GB per process; defaults 8-16). Leave `UseWorkerPool` off unless the heavy queue is an external
-scheduler (Slurm etc.) the user wants a worker fleet on; a Managed host queue cannot serve a pool. OPEN: `list_queues`
-shows only `local` or `cluster`, so whether `RELAY_QUEUE_ID` is Managed or external cannot be read from MCP: ask the user
-once and note it in the project record.
+`MemoryPerWorker` (GB per process; defaults 8-16). Queue kinds are configured inside Relay, not here: a Managed queue
+(Relay runs the job itself on this host, fixed cores/memory/GPUs, strict FIFO admission) or an external scheduler such
+as Slurm. `list_queues` shows only `local` or `cluster`, so the skill just uses the queue id and never assumes a
+scheduler. Keep `UseWorkerPool` off: a Managed queue cannot serve a pool, and a Slurm worker fleet is something the user
+asks for explicitly. Keep `NGpus` within what the queue has; a request above it waits in the queue rather than failing.
 
 ## 4. Parameters: direct question -> Relay field
 
@@ -75,7 +89,7 @@ Acquisition values are never guessed (SKILL.md section 3: inspect_mdoc, then con
 | direct input | Relay job.field | note |
 |---|---|---|
 | pixel size, bin | Frame-series `PixelSize`, `BinFactor` | pixel size as saved, before binning |
-| dose per tilt (movie) | Frame-series `OverallExposure` | also becomes `ts_import --tilt_exposure`. OPEN: Relay writes `DosePerAngstromFrame = -OverallExposure` into `processing.settings`; the direct skill needs the PER-FRAME dose there. Open `<motion job>/processing.settings` after the first job and compare with `DOSE_PER_TILT / NFRAMES`; if it disagrees, stop and ask |
+| dose per tilt (movie) | Frame-series `OverallExposure` | enter the dose per TILT: Relay derives the per-frame dose from it and the number of frames in each file (no per-frame entry, no sign flip like `--exposure`). Also becomes `ts_import --tilt_exposure` |
 | EER groups (NFRAMES) | Frame-series `EerGrouping`, `EerFrames` | |
 | gain, flip | `GainPath`, `GainFlipX/Y`, `GainTranspose` | orientation must match the movie header; test on one movie |
 | Cs, kV, amplitude contrast | Frame-series `Cs/Voltage/AmplitudeContrast` AND Motion & CTF `CTFCs/CTFVoltage/CTFAmplitude` AND CTF `Cs/Voltage/Amplitude` | Frame-series values do NOT reach Warp's settings; set all three places. Defaults differ (Motion 0.07, CTF 0.1): set explicitly |
@@ -90,19 +104,19 @@ Acquisition values are never guessed (SKILL.md section 3: inspect_mdoc, then con
 | recon pixel, contrast | Reconstruct `AngPix` (10), `NoInvert` | `NoInvert` is `ts_reconstruct --dont_invert` = CONTRAST, unrelated to `InvertTiltAngles` |
 | halves | Reconstruct `DoHalfmapFrames` | needs Motion & CTF `OutAverageHalves` |
 
-## 5. Defocus hand: the gate cannot be the same
+## 5. Defocus hand: part of the CTF job, not a separate gate
 
-Direct backend: `ts_defocus_hand --check`, show the number, decide, set, then ts_ctf. **Relay has no such job.** The
-hand is established only inside `ts_ctf --auto_hand N` (CTF estimation field `AutoHand`, series used to decide, 1-100);
-with `AutoHand` empty or 0 no check runs and nothing flips. What to do:
-1. Set `AutoHand` to min(10, series count) on the CTF job and say plainly that this decides AND applies the hand in
-   one run. Show the user the plan first.
-2. After the run read `get_job_stdout` for "Average correlation: X" and the flip message; show the number and the
-   verdict (positive = no flip, negative = flip), as in SKILL.md section 6, and record it in `decisions` with the job id.
-3. If the user disagrees with the verdict, or wants to force a flip, Relay cannot do that: clone the CTF job with
-   `AutoHand` empty only for "no flip"; a forced flip needs the direct backend (`submit_chain.sh --hand flip`). Say so.
-4. The rest of section 6 is unchanged: this tests the defocus gradient under the chosen import convention, not the map
-   hand; a flip on a `--dont_invert` import is a question about outside coordinates first (SKILL.md section 6).
+The direct backend checks the hand in its own step, shows the number, then sets it before ts_ctf. In Relay the check is
+built into the CTF estimation job: with `AutoHand` = N (series used, 1-100) the job determines the hand on N series and
+estimates the CTF with the correct hand in the same run; with `AutoHand` empty or 0 no check runs. So:
+1. Set `AutoHand` to min(10, series count) on the CTF job and tell the user it decides and applies the hand in one run.
+2. After the run read `get_job_stdout` for the "Average correlation: X" line and the flip message; show the number and
+   the verdict (positive = no flip, negative = flip), and record it in `decisions` with the job id. (This line comes from
+   WarpTools' `ts_ctf`; no CTF job exists in the example spaces yet, so confirm it appears on your first run.)
+3. Relay has no way to force a flip or no-flip other than leaving `AutoHand` empty (no flip applied). If the user wants to
+   override the verdict, a forced flip needs the direct backend (`submit_chain.sh --hand flip`); say so.
+4. The rest of section 6 of SKILL.md is unchanged: this tests the defocus gradient under the chosen import convention,
+   not the map hand; a flip on a `--dont_invert` import is a question about outside coordinates first.
 
 ## 6. QC from disk (Relay exposes none)
 
