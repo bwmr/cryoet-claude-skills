@@ -6,8 +6,8 @@
 ## --- How WarpTools / RELION / M jobs are run -------------------------------
 EXECUTION_BACKEND="direct"        # direct = the skills' own scripts + scheduler below | relay = jobs built and queued through the Relay MCP server
 RELAY_MCP_SERVER="relay"          # name the Relay MCP server is registered under in Claude Code (tools are mcp__<name>__*); only used when EXECUTION_BACKEND=relay
-RELAY_QUEUE_ID=""                 # Relay queue id (list_queues) for HEAVY jobs (GPU work: motion/CTF, alignment, reconstruction, extraction, refinement, M); empty = Relay's local queue. Not a secret; the access token never goes in this file
-RELAY_QUEUE_LIGHT_ID=""           # Relay queue id for LIGHT jobs (imports, selections, masks, dedup, post-processing); empty = Relay's local queue (id -1). A skill may override either per job when the user asks
+RELAY_QUEUE_ID=""                 # Relay queue id (list_queues) for every job type that is a cluster job in Relay: all WarpTools/RELION/M steps, including CPU-only ones such as ts_import. Cluster-type jobs FAIL on the local queue. Not a secret; the access token never goes in this file
+RELAY_QUEUE_LIGHT_ID=""           # Relay queue id for the job types Relay runs in-process (frame-series data set import, deselect tilts, import Warp metadata, particle/tomogram/class selections, masks, dedup); empty = Relay's local queue (-1). A skill may override either per job when the user asks
 
 ## --- Site / scheduler (EXECUTION_BACKEND=direct) ----------------------------
 SCHEDULER="slurm"               # slurm | none (run locally on a workstation)

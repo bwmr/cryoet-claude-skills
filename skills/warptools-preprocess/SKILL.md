@@ -1,6 +1,6 @@
 ---
 name: warptools-preprocess
-description: Set up a WarpTools 2.0 processing directory for a cryo-ET dataset and run the tilt-series preprocessing chain on a Slurm cluster or a workstation - create_settings, fs_motion_and_ctf / fs_ctf, ts_import, alignment (ts_etomo_patches, ts_etomo_fiducials, ts_aretomo3 or ts_import_alignments), ts_defocus_hand --check (and the hand fix if needed) before ts_ctf, and ts_reconstruct - including several alignment pipelines side by side with --input_processing / --output_processing variants, job submission and monitoring, and per-step QC. Use this whenever the user wants to start processing a new tilt-series dataset or EMPIAR download with Warp, re-align or import an external alignment (IMOD .xf, AreTomo), check or fix defocus handedness, re-run CTF or reconstruct tomograms, compare alignment arms, or asks about any WarpTools preprocessing flag, including on a new machine where WarpTools/IMOD are not installed or configured yet (the setup check says what to install and stops) - even if they just say "set up warp for this data" or "reconstruct the tomograms".
+description: Set up a WarpTools 2.0 processing directory for a cryo-ET dataset and run the tilt-series preprocessing chain on a Slurm cluster or a workstation, directly or through the Relay MCP server (EXECUTION_BACKEND=relay) - create_settings, fs_motion_and_ctf / fs_ctf, ts_import, alignment (ts_etomo_patches, ts_etomo_fiducials, ts_aretomo3 or ts_import_alignments), ts_defocus_hand --check (and the hand fix if needed) before ts_ctf, and ts_reconstruct - including several alignment pipelines side by side with --input_processing / --output_processing variants, job submission and monitoring, and per-step QC. Use this whenever the user wants to start processing a new tilt-series dataset or EMPIAR download with Warp, re-align or import an external alignment (IMOD .xf, AreTomo), check or fix defocus handedness, re-run CTF or reconstruct tomograms, compare alignment arms, or asks about any WarpTools preprocessing flag, including on a new machine where WarpTools/IMOD are not installed or configured yet (the setup check says what to install and stops) - even if they just say "set up warp for this data" or "reconstruct the tomograms".
 ---
 
 # WarpTools tilt-series preprocessing
@@ -15,6 +15,19 @@ Flags were checked against WarpTools 2.0 `--help`; the website can lag the build
 
 Read `references/pitfalls.md` before any non-routine step (imports, variants, hand, dose, axis).
 `references/worked-example-empiar10499.md` shows every trap on one public dataset.
+
+## 0. Backend (decide first)
+
+```
+source "${CLAUDE_SKILL_DIR}/scripts/_lib/cryoet_config.sh" || echo "no config: run the cryoet-workflow skill's setup"
+cryoet_backend        # prints direct | relay
+```
+- `direct`: follow this file as written (sections 1-10).
+- `relay`: the jobs are built, connected and queued through the Relay MCP server. Follow
+  `references/relay.md` INSTEAD of sections 1, 4, 5 and 8 (no `init_project.sh`, `submit_chain.sh` or Slurm), and keep
+  sections 3, 6 (what the hand check means), 9 and `pitfalls.md`. Where `relay.md` says a step cannot be reproduced
+  (the pre-CTF hand check is the main one), say so and offer the direct backend for that step; never improvise.
+- One run uses one backend. Never write into a Relay job directory from the direct scripts, or the reverse.
 
 ## 1. Setup check
 
@@ -179,5 +192,6 @@ with WarpTools' own rc, so an `afterok` chain stops at the failure. Ask before c
 
 ## 10. References
 
+- `references/relay.md` - the same stage through the Relay MCP server (EXECUTION_BACKEND=relay).
 - `references/pitfalls.md` - every rule with symptom and check.
 - `references/worked-example-empiar10499.md` - the values and traps on one public dataset.

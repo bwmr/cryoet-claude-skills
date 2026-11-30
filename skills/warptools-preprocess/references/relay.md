@@ -1,0 +1,121 @@
+# warptools-preprocess through Relay (EXECUTION_BACKEND=relay)
+
+Use this file instead of SKILL.md sections 1, 4, 5, 8 (setup check, `init_project.sh`, `submit_chain.sh`, Slurm
+monitoring). Keep section 3 (inspect, then ask), section 6's rules about WHAT the hand check means, section 9 (general
+rules) and `pitfalls.md`: they describe the data, not the launcher. Relay's MCP tools are `mcp__<RELAY_MCP_SERVER>__*`
+(`RELAY_MCP_SERVER` from the config, default `relay`). Facts below were checked in Relay's source; where a fact could not
+be verified it is marked OPEN. Never improvise around an OPEN item: ask, or use the direct backend for that step.
+
+## 0. Before anything
+
+1. `list_projects` and `list_queues` must both succeed (a registered server is not necessarily reachable). If they
+   fail, stop and send the user to the director's "Install the Relay MCP server".
+2. Queues come from the config. `RELAY_QUEUE_ID` = every cluster-type job; `RELAY_QUEUE_LIGHT_ID` (empty = local, -1) =
+   in-process jobs. Relay does NOT check this: `queue_job` on a cluster-type job without a cluster `queueId` goes to the
+   local queue and fails ("does not support local execution"). Table in section 2.
+3. Never touch jobs you did not create in this run: a space may hold other people's or earlier running jobs. Check
+   `list_jobs` for `Running`/`Waiting` before anything that could affect them, and never delete, clear or re-queue a job
+   you did not create.
+
+## 1. Project, space, view
+
+Ask which Relay project and space to use. For a NEW dataset make a new space: `create_space` needs an existing,
+writable directory (`rootDirectory`, absolute; same path on Relay and on the worker host). Then `create_view`. Job
+directories are `<space root>/<jobId>`: everything below reads from and writes to those, so record the space root.
+The director's PROJECT directory (holds `cryoet_project.json`) may be that space root or a sibling; ask.
+
+## 2. The chain (typeName -> what it runs)
+
+| step | Relay job (typeName) | runs | queue | input port <- output port |
+|---|---|---|---|---|
+| frames | Frame-series data set | nothing: checks files, writes `processing.settings` | light | - -> `DataSet` |
+| motion + CTF | Motion & CTF | `fs_motion_and_ctf` | heavy (GPU) | `DataSet` <- frames `DataSet`; out `Micrographs` |
+| import | Tilt-series data set | `ts_import` (CPU-only but a cluster job) | heavy | `Micrographs` <- motion `Micrographs`; out `DataSetTs` |
+| drop series/tilts | Deselect tilts | rewrites tomostars | light | interactive: needs the UI, not parameters |
+| align (pick one or more) | Etomo alignment / AreTomo 2 | `ts_etomo_patches` or `ts_etomo_fiducials` / `ts_aretomo` or `ts_aretomo3` | heavy (GPU) | `DataSetTs` <- import (or deselect) `DataSetTs`; out `TiltSeries` |
+| external alignment | Create tilt stack, then Import alignments | `ts_stack`, then `ts_import_alignments` | heavy | stack `DataSetTs` <- import; Import alignments `TiltSeries` <- stack `TiltSeries` |
+| CTF + hand | CTF estimation (Tilt-series.CTF) | `ts_ctf` | heavy (GPU) | `TiltSeries` <- aligner `TiltSeries`; out `TiltSeries` |
+| tomograms | Reconstruct tomograms | `ts_reconstruct` | heavy (GPU) | `TiltSeries` <- CTF `TiltSeries`; out `Tomograms` |
+| M-refined XMLs back | Import Warp metadata | copies XMLs | light | `TiltSeries` <- any TiltSeriesSet |
+
+Aligners start fresh XMLs from the tomostars: they must hang off the import (or deselect) job, never off a CTF output.
+Several aligners off one import job are the Relay equivalent of `--variant` arms (separate directories, no collisions);
+connect a CTF job (and a Reconstruct job) to each arm. Particle export (`Extract particles`) belongs to relion-refine.
+
+Each job runs in `<space root>/<jobId>` with its own `processing.settings` and XMLs: there is no shared
+`warp_tiltseries` folder. Downstream jobs copy the upstream XMLs at the moment they are staged.
+Re-running a job wipes its directory (and so its XMLs, tomograms, logs); dependents keep what they already copied.
+Clone a job instead of re-running it when the old result matters.
+
+## 3. Doing a step (same loop every time)
+
+1. `create_job` (typeGuid from `list_job_types`, looked up by typeName) -> `configure_job` -> `connect_jobs` for each
+   port -> `get_job` and READ BACK every parameter (types like `int3` take the form `get_job` shows; a value that did not
+   stick is reported there, not by `configure_job`).
+2. Show the user the parameters and the queue, get a yes, then `queue_job` with the right `queueId`. Parameters,
+   connections and consumed upstream files cannot change while a job is owned; to change them, abort and clone.
+3. Do NOT sit in a polling loop. Submit, read `get_job` once to confirm it left Building, report, and come back on the
+   user's next turn. Progress and errors: `get_job_stdout` / `get_job_stderr` (the WarpTools progress line, the hand
+   correlation, tool errors) and `get_job_log`. `get_job` has status and parameters only: no progress counts, no error
+   text, no per-series numbers. `list_job_results` is empty for every step in this chain (outputs are not downloadable).
+4. After each step: check the outputs on DISK in the job directory (counts of XMLs, tomostars, `average/`,
+   `reconstruction/`; `processed_items.json`, `failed_items.json`), because Relay does not surface them. Compare with the
+   expected series count.
+
+Resources: `NGpus` (ask the user, within what the queue offers), `PerDevice` (default 2; AreTomo 1),
+`MemoryPerWorker` (GB per process; defaults 8-16). Leave `UseWorkerPool` off unless the heavy queue is an external
+scheduler (Slurm etc.) the user wants a worker fleet on; a Managed host queue cannot serve a pool. OPEN: `list_queues`
+shows only `local` or `cluster`, so whether `RELAY_QUEUE_ID` is Managed or external cannot be read from MCP: ask the user
+once and note it in the project record.
+
+## 4. Parameters: direct question -> Relay field
+
+Acquisition values are never guessed (SKILL.md section 3: inspect_mdoc, then confirm each with the user).
+
+| direct input | Relay job.field | note |
+|---|---|---|
+| pixel size, bin | Frame-series `PixelSize`, `BinFactor` | pixel size as saved, before binning |
+| dose per tilt (movie) | Frame-series `OverallExposure` | also becomes `ts_import --tilt_exposure`. OPEN: Relay writes `DosePerAngstromFrame = -OverallExposure` into `processing.settings`; the direct skill needs the PER-FRAME dose there. Open `<motion job>/processing.settings` after the first job and compare with `DOSE_PER_TILT / NFRAMES`; if it disagrees, stop and ask |
+| EER groups (NFRAMES) | Frame-series `EerGrouping`, `EerFrames` | |
+| gain, flip | `GainPath`, `GainFlipX/Y`, `GainTranspose` | orientation must match the movie header; test on one movie |
+| Cs, kV, amplitude contrast | Frame-series `Cs/Voltage/AmplitudeContrast` AND Motion & CTF `CTFCs/CTFVoltage/CTFAmplitude` AND CTF `Cs/Voltage/Amplitude` | Frame-series values do NOT reach Warp's settings; set all three places. Defaults differ (Motion 0.07, CTF 0.1): set explicitly |
+| tomogram dims | Tilt-series data set `TomogramDimensions` | default 4096x4096x1000: generous Z |
+| `TS_IMPORT_DONT_INVERT=0` | `InvertTiltAngles = true` (default) | reversed switch: true means `--dont_invert` is NOT passed. `TS_IMPORT_DONT_INVERT=1` is `InvertTiltAngles = false`. Never mix within one project |
+| tilt axis override | `OverrideTiltAxis` | only when `inspect_mdoc` warns |
+| drop dark tilts | `MinIntensity` (0.3) on the import; `MinFov` (0.3) on the aligner | |
+| tilt-series MDOC | `MdocDirectory`, `FileSearchPattern` (default `*.mdoc`) | |
+| alignment method | Etomo `Mode` (patches/fiducials), `PatchSizeAngstroms`, `FiducialSizeAngstroms`, `BeadsTarget`, `AngPix` | `FiducialSizeAngstroms` is really **nm** (WarpTools `--fiducial_size`); `BeadsTarget` UI default 20, WarpTools 50 |
+| AreTomo | `Version`, `AlignZ`/`AlignZ3`, `DoAxisAngleSearch` (int iterations), `InitialAxisAngle` | Etomo's `DoAxisAngleSearch` is a bool: different types |
+| external .xf | Import alignments `AlignmentsDir`, `AngPix` | `AngPix` = pixel size the .xf shifts were computed at; the input is a Create tilt stack output |
+| recon pixel, contrast | Reconstruct `AngPix` (10), `NoInvert` | `NoInvert` is `ts_reconstruct --dont_invert` = CONTRAST, unrelated to `InvertTiltAngles` |
+| halves | Reconstruct `DoHalfmapFrames` | needs Motion & CTF `OutAverageHalves` |
+
+## 5. Defocus hand: the gate cannot be the same
+
+Direct backend: `ts_defocus_hand --check`, show the number, decide, set, then ts_ctf. **Relay has no such job.** The
+hand is established only inside `ts_ctf --auto_hand N` (CTF estimation field `AutoHand`, series used to decide, 1-100);
+with `AutoHand` empty or 0 no check runs and nothing flips. What to do:
+1. Set `AutoHand` to min(10, series count) on the CTF job and say plainly that this decides AND applies the hand in
+   one run. Show the user the plan first.
+2. After the run read `get_job_stdout` for "Average correlation: X" and the flip message; show the number and the
+   verdict (positive = no flip, negative = flip), as in SKILL.md section 6, and record it in `decisions` with the job id.
+3. If the user disagrees with the verdict, or wants to force a flip, Relay cannot do that: clone the CTF job with
+   `AutoHand` empty only for "no flip"; a forced flip needs the direct backend (`submit_chain.sh --hand flip`). Say so.
+4. The rest of section 6 is unchanged: this tests the defocus gradient under the chosen import convention, not the map
+   hand; a flip on a `--dont_invert` import is a question about outside coordinates first (SKILL.md section 6).
+
+## 6. QC from disk (Relay exposes none)
+
+`qc_summary.py` reads a Warp processing folder: point it at the CTF (or Reconstruct) job directory,
+`<space root>/<ctf jobId>`, with `--cs <Cs>`. OPEN: not yet run against a Relay job directory; if its layout assumptions
+(`reconstruction/`, tilt stack names) do not hold, report which and fall back to counting files. Smoke test first on a new
+dataset: Relay has no `--series` filter, so make a small test space with a symlinked subset of movies and MDOCs rather than
+running the whole set blind.
+
+## 7. Record (so relion-refine / m-refine can continue)
+
+`project_state.py set <PROJECT> relay '{"server": "<name>", "project_id": N, "space_id": N, "view_id": N, "space_root": "...",
+"heavy_queue": N, "light_queue": N}'`, then per arm `add stages.warptools-preprocess.arms` with
+`{"name", "processing_dir": "<space root>/<ctf jobId>", "aligner", "jobs": {"import": id, "align": id, "ctf": id, "recon": id}}`
+and `tomograms.<arm>` = `{"dir": "<space root>/<recon jobId>/reconstruction", "angpix": ...}`. Downstream Relay stages connect
+by job id and port, not by directory: keep the ids.
