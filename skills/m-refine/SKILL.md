@@ -51,6 +51,7 @@ cryoet_have m || echo "M not configured"                              # WARP_ENV
 | Species (half-maps, M particle table in A with temporal samples) | `<NEWROOT>/species/<sp>_<id>/<sp>_{half1,half2}.mrc`, `<sp>_particles.star` | produced | relion-refine (`--coords_angpix 1` style export), tomodrgn-run |
 | Per-round record | `rounds/<LABEL>_<sp>/`, `snapshots/before_<LABEL>/`, `rounds_measured.csv` | produced | m-refine, chimerax-figures |
 | Final half-maps for postprocess | `rounds/<best>_<sp>/<sp>_half{1,2}.mrc` + species pixel | produced | relion-refine (postprocess) -> chimerax-figures |
+| Display map: M's denoised map of the best round | `species/<sp>_<id>/versions/<v>/<sp>_denoised.mrc` (+ `_filtsharp`, `_filtlocal`) | produced | chimerax-figures (display only) |
 
 Project record (if the project has `cryoet_project.json`): read the seed from
 `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/_lib/project_state.py" get <PROJECT> refinements` (half1/half2/mask/
@@ -124,6 +125,17 @@ runs locally.
 8. **Final**: invoke the **relion-refine** skill's postprocess with `HALF1=rounds/<best>_<sp>/<sp>_half1.mrc
    HALF2=.._half2.mrc ANGPIX=<species PixelSize> MASK=<RELION soft mask> OUTDIR=<popdir>/postprocess_<best>` (plus
    local resolution if wanted). Report that number, not M's own.
+9. **Display map (recommended): M's denoised map of the best round.** Keep `ApplyDenoising = True` in the `.species`
+   file (the default): every MCore round then trains M's noise2noise network on the two half-maps
+   (`<sp>_noisenet.pt`) and writes `<sp>_denoised.mrc` (plus `_filtsharp`, `_filtlocal`). `rounds/<best>_<sp>/` keeps
+   only half-maps and the particle table, so take the denoised map from the species VERSION of that round: the
+   `species/<sp>_<id>/versions/<v>/` whose `<sp>_half1.mrc` is byte-identical to `rounds/<best>_<sp>/<sp>_half1.mrc`
+   (`cmp -s`); the live species folder already holds the NEXT round's maps once another round has run. Hand it to
+   chimerax-figures as the display map, with the RELION postprocess and local-resolution map of the same half-maps
+   for the numbers and colours. **Display only**: never quote resolution, FSC or local resolution from it, and label
+   it "M denoised". Why: in a four-panel comparison of one EMPIAR-10499 ribosome round (RELION postprocess, RELION
+   local-resolution filtered, M filtsharp, M denoised; same mask, matched CNN contour volume) the user judged M's
+   denoised map clearly best for RNA and secondary-structure detail.
 
 Monitoring: show the env file and the submit line, submit, record job ids; poll `squeue -j` sparingly (rounds take
 10 min - several hours; tilt movies and magnification are the slow terms). Per round read: m_status output, the
