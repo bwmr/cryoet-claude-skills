@@ -137,7 +137,13 @@ def main():
                   file=sys.stderr)
         vol = a.volume or a.mw * 1e3 * A3_PER_DA
         out["rule_kind"] = "mw" if a.mw else "volume"
-        out["rule"] = "enclosed volume %.4g A^3" % vol + (" (MW %.4g kDa x %.2f A^3/Da)" % (a.mw, A3_PER_DA) if a.mw else "")
+        repo = a.repo or cfg_value("CALC_LEVEL_REPO")
+        if repo and os.path.isfile(os.path.join(repo, "calc_level.py")):
+            print("WARNING: the calc_level_ChimeraX CNN is configured (%s) and is the recommended rule; --mw/--volume is a "
+                  "FALLBACK (a mass guess gave a much fuller, worse surface than the CNN on an in-cell ribosome map). "
+                  "Drop --mw/--volume to use the CNN unless the user chose the fallback." % repo, file=sys.stderr)
+        out["fallback"] = True
+        out["rule"] = "FALLBACK (not the CNN): enclosed volume %.4g A^3" % vol + (" (MW %.4g kDa x %.2f A^3/Da)" % (a.mw, A3_PER_DA) if a.mw else "")
         for p, (v, apix) in data.items():
             lev = level_for_volume(v, apix, vol)
             out["maps"][p] = dict(level=lev, apix=apix, enclosed_A3=enclosed(v, apix, lev))

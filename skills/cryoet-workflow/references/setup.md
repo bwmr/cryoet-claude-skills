@@ -23,6 +23,9 @@ Config file: `~/.config/cryoet-skills/config.sh` (override `CRYOET_SKILLS_CONFIG
 - TeamTomo workflows: https://github.com/jtcarrion/teamtomo-workflows - `TEAMTOMO_REPO`, `TEAMTOMO_ENV`
   (teamtomo-preprocess's `env/install_env.sh` builds it).
 - ChimeraX: https://www.cgl.ucsf.edu/chimerax/ - usually on the user's own computer; `CHIMERAX_BIN`.
-- calc_level_ChimeraX (contour levels): https://github.com/mariacarreira/calc_level_ChimeraX - `CALC_LEVEL_REPO`.
+- calc_level_ChimeraX (contour levels; **recommended for every chimerax-figures user**): https://github.com/mariacarreira/calc_level_ChimeraX
+  (AGPL-3.0) - `CALC_LEVEL_REPO`. Ask before downloading: `git clone` it, `tar -xzf weights.tar.gz` inside the clone,
+  and torch in `CRYOET_PYTHON` (CPU build is enough). Without it, figure levels fall back to a mass/volume rule,
+  which can be badly off on in-cell maps.
 - Helper Python (`CRYOET_PYTHON`): any Python 3.8+ with numpy, scipy, mrcfile, matplotlib, e.g.
   `conda create -n cryoet-helpers -c conda-forge python=3.11 numpy scipy mrcfile matplotlib`.

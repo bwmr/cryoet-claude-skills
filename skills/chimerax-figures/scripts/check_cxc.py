@@ -199,6 +199,10 @@ def main():
     if not a.closeup and shown:
         lvl = "FAIL" if len(shown) > 1 and not rule else ("WARN" if not rule else "PASS")
         add(lvl, "header states the contour-level rule ('Level rule:'; one rule for every compared map)")
+        rl = " ".join(l for l in comments if re.search(r"(?i)level rule\s*:", l))
+        if rule and not re.search(r"(?i)\bCNN\b|calc_level_ChimeraX", rl):
+            add("WARN", "contour level from the calc_level_ChimeraX CNN (recommended)",
+                "Level rule is not the CNN - a fallback must be the user's choice and say so")
 
     absopen = [n for n, c in cmds if re.match(r"^open\s+(/|[A-Za-z]:\\|~)", c)]
     add("WARN" if absopen else "PASS", "relative paths in open", "absolute at %s" % lines(absopen) if absopen else "")
