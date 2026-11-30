@@ -9,8 +9,17 @@ q=0; [ "${1:-}" = --quiet ] && q=1
 avail=(); report=()
 row() { report+=("$(printf '%-22s %-10s %s' "$1" "$2" "$3")"); [ "$2" = ok ] && avail+=("$1"); }
 
+# execution backend: how warptools-preprocess / relion-refine / m-refine jobs are run
+backend="$(cryoet_backend)" || { row backend FAIL "EXECUTION_BACKEND='$EXECUTION_BACKEND' (use direct or relay)"; backend=direct; }
+if [ "$backend" = relay ]; then
+  relay_line="$(python3 "$HERE/detect_env.py" --relay-mcp 2>/dev/null)"
+  if [ -z "$relay_line" ]; then row backend FAIL "EXECUTION_BACKEND=relay but no Relay MCP server is registered in Claude Code (run the cryoet-workflow setup step 'Choose how to run')"
+  elif [ "${relay_line%%$'\t'*}" != "$RELAY_MCP_SERVER" ]; then row backend FAIL "RELAY_MCP_SERVER='$RELAY_MCP_SERVER' but the registered server is '${relay_line%%$'\t'*}'"
+  else row backend ok "relay via MCP server '$RELAY_MCP_SERVER' (${relay_line#*$'\t'}); registered only - prove it with list_projects"; fi
+else row backend ok "direct (skill scripts + scheduler)"; fi
 # scheduler
-if [ "$SCHEDULER" = slurm ]; then
+if [ "$backend" = relay ]; then row scheduler ok "not used for warp/relion/M (Relay queues; RELAY_QUEUE_ID=${RELAY_QUEUE_ID:-<local>})"
+elif [ "$SCHEDULER" = slurm ]; then
   if ! command -v sbatch >/dev/null; then row scheduler FAIL "SCHEDULER=slurm but sbatch not found"
   elif [ -z "${SLURM_GPU_PARTITION:-}" ]; then row scheduler FAIL "SLURM_GPU_PARTITION empty"
   elif ! sinfo -h -p "$SLURM_GPU_PARTITION" -o %P 2>/dev/null | grep -q .; then row scheduler FAIL "partition $SLURM_GPU_PARTITION not visible to sinfo"
@@ -23,6 +32,13 @@ else row python FAIL "$CRYOET_PYTHON lacks numpy/scipy/mrcfile/matplotlib"; fi
 # stages
 probe() { # stage label activation-check
   local st="$1" label="$2"
+  # Relay runs these stages on the Relay host with its own software: nothing to probe locally
+  if [ "$backend" = relay ]; then
+    case "$st" in
+      warp|relion|m) row "$label" ok "via Relay MCP (software lives on the Relay host)"; return ;;
+      imod|aretomo3) row "$label" skip "provided by the Relay host, not checked here"; return ;;
+    esac
+  fi
   if ! cryoet_have "$st"; then row "$label" skip "not configured"; return; fi
   case "$st" in
     relion)

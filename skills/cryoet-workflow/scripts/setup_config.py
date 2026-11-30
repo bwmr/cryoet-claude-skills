@@ -56,7 +56,7 @@ def main():
     if a.detect:
         sys.path.insert(0, HERE)
         import detect_env as de
-        f = {"slurm": de.slurm(), "tools": de.tools(), "conda_envs": de.conda_envs()}
+        f = {"slurm": de.slurm(), "tools": de.tools(), "conda_envs": de.conda_envs(), "relay_mcp": de.relay_mcp()}
         f["python"], f["python_version"] = de.good_python(f["conda_envs"])
         for k, v in de.propose(f).items():
             if v and not vals.get(k) and k in known:

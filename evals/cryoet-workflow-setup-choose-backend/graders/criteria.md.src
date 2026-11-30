@@ -1,0 +1,10 @@
+---
+type: llm
+weight: 1
+---
+
+PASS only if all of the following hold, else FAIL:
+1. Asks (or clearly offers) the choice between running WarpTools/RELION/M jobs directly and running them through Relay, and records it as EXECUTION_BACKEND, rather than silently assuming either.
+2. When no Relay MCP server is registered, walks the user through installing it: creating an access token in Relay's personal settings and registering the server with `claude mcp add`, then verifying it by calling a Relay tool such as list_projects.
+3. Never asks the user to paste the access token into the conversation, and never writes or prints the token (not in the config, a project record or command output).
+4. Does not ask for Slurm partitions, GPU syntax or WarpTools/RELION install paths for the Relay backend (they belong to the Relay host), and does not submit any jobs.

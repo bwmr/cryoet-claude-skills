@@ -20,9 +20,21 @@ fi
 _cryoet_gres_default='gpu:{n}'   # via a variable: a literal } inside ${VAR:=...} would end the expansion early
 : "${SCHEDULER:=slurm}" "${SLURM_GPU_GRES_FMT:=$_cryoet_gres_default}" "${SCRATCH_ROOT:=/tmp}" "${MCORE_PORT_BASE:=14300}"
 : "${RELION_MPI_LAUNCHER:=mpirun}" "${JOLT_ENABLED:=no}" "${CHIMERAX_STYLE:=default}"
+: "${EXECUTION_BACKEND:=direct}" "${RELAY_MCP_SERVER:=relay}"
 export CRYOET_SKILLS_CONFIG
 
 cryoet_die() { echo "cryoet-skills: $*" >&2; return 1; }
+
+# cryoet_backend : prints "direct" or "relay" (EXECUTION_BACKEND, default direct); rc 1 on any other value.
+#   direct = the skill's own scripts + scheduler.  relay = jobs are built and queued through the Relay MCP server
+#   (tools mcp__${RELAY_MCP_SERVER}__*) for the stages warptools-preprocess, relion-refine and m-refine.
+#   A skill calls this FIRST and follows its direct or Relay procedure; never mix the two inside one stage run.
+cryoet_backend() {
+  case "$EXECUTION_BACKEND" in
+    direct|relay) echo "$EXECUTION_BACKEND" ;;
+    *) cryoet_die "EXECUTION_BACKEND must be 'direct' or 'relay', got '$EXECUTION_BACKEND'"; return 1 ;;
+  esac
+}
 
 # cryoet_require KEY [KEY...] : fail (rc 3) naming every empty key.
 cryoet_require() {

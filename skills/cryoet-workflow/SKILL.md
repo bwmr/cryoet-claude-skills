@@ -1,6 +1,6 @@
 ---
 name: cryoet-workflow
-description: Director for cryo-ET subtomogram averaging with the cryoet-skills plugin - first-time setup of the per-user/site config (detects Slurm partitions, GPU syntax, installed WarpTools/RELION/M/tomoDRGN/TeamTomo/ChimeraX, a usable Python), a status check of which stages can run on this machine, planning a pipeline from raw tilt series or an existing project to a final map and figures, and running it stage by stage by handing each stage to a subagent that loads the matching skill (warptools-preprocess, teamtomo-preprocess, relion-refine, m-refine, tomodrgn-run, chimerax-figures), keeping a project handoff record so stages know what upstream produced. Use this whenever the user wants to set up or configure the cryo-ET skills, asks what the skills can do here, wants to process a dataset end to end ("take this EMPIAR entry to a map"), asks what to run next, resumes a project, or wants several stages coordinated - even if they only say "set me up", "run the whole pipeline" or "where are we on this project".
+description: Director for cryo-ET subtomogram averaging with the cryoet-skills plugin - first-time setup of the per-user/site config (asks whether WarpTools/RELION/M jobs run directly or through the Relay MCP server and helps install that server, detects Slurm partitions, GPU syntax, installed WarpTools/RELION/M/tomoDRGN/TeamTomo/ChimeraX, a usable Python), a status check of which stages can run on this machine, planning a pipeline from raw tilt series or an existing project to a final map and figures, and running it stage by stage by handing each stage to a subagent that loads the matching skill (warptools-preprocess, teamtomo-preprocess, relion-refine, m-refine, tomodrgn-run, chimerax-figures), keeping a project handoff record so stages know what upstream produced. Use this whenever the user wants to set up or configure the cryo-ET skills, asks what the skills can do here, wants to process a dataset end to end ("take this EMPIAR entry to a map"), asks what to run next, resumes a project, or wants several stages coordinated - even if they only say "set me up", "run the whole pipeline" or "where are we on this project".
 ---
 
 # cryo-ET workflow director
@@ -27,14 +27,44 @@ that tool is unavailable (headless `-p` runs), end your turn with the questions 
 detected value, options - and wait for the answers. Ask only what detection could not settle.
 1. Detect: `python3 $S/setup_config.py --detect` (runs the read-only `detect_env.py` probe: `sinfo`, `command -v`,
    conda env dirs, a python import test; prints the proposed config as a diff, writes nothing).
-2. Ask questions A1-A7, B1-B5 of `references/intake.md` that are still open. A4 (GPU request syntax) and A6 (scratch)
-   always need the user. A tool the user does not have stays empty - that is a valid answer, not a blocker. Env
-   values may be an env script path, `conda:<name-or-path>`, `venv:<path>` or `module:<name>`.
-3. Write: `python3 $S/setup_config.py --detect --set KEY=VALUE ... --write` (or `--answers answers.json`). It starts
+2. **Choose how to run (question A0) - always ask, never default.** The detect output ends with a line "Relay MCP
+   server: registered as ... / not registered". Ask: "Run WarpTools, RELION and M jobs **directly** (the skills' own
+   scripts on this machine or your Slurm cluster; the software must be installed here) or **through Relay** (jobs are
+   built, connected and queued with the Relay MCP server; Relay's queues and host provide the software)?" Store it as
+   `EXECUTION_BACKEND=direct|relay`. It applies to warptools-preprocess, relion-refine and m-refine only; tomoDRGN,
+   TeamTomo and ChimeraX are always direct.
+   - `direct`: continue with step 3 as written.
+   - `relay`: skip A1-A7 and B2-B4 (scheduler, partitions, Warp/RELION/IMOD paths belong to the Relay host); still ask
+     B1 and the direct-only parts of B5. If no Relay MCP server is registered, do **Install the Relay MCP server**
+     below first. If the user cannot or will not, record `direct` and say Relay can be chosen later by re-running setup.
+3. Ask questions A1-A7, B1-B5 of `references/intake.md` that are still open (see step 2 for what `relay` skips). A4
+   (GPU request syntax) and A6 (scratch) always need the user. A tool the user does not have stays empty - that is a
+   valid answer, not a blocker. Env values may be an env script path, `conda:<name-or-path>`, `venv:<path>` or
+   `module:<name>`.
+4. Write: `python3 $S/setup_config.py --detect --set KEY=VALUE ... --write` (or `--answers answers.json`). It starts
    from the existing config, shows a diff, backs the old file up and refuses unknown keys. Default location
    `~/.config/cryoet-skills/config.sh`; `CRYOET_SKILLS_CONFIG=/path` (exported in the user's shell profile) moves it.
-4. `bash $S/check_config.sh` and show the table. A FAIL row goes back to its question. Installing missing software is
+5. `bash $S/check_config.sh` and show the table. A FAIL row goes back to its question. Installing missing software is
    out of scope unless the user asks; `references/setup.md` has install pointers.
+
+### Install the Relay MCP server (only for `relay`, only if not registered)
+The user does this; you guide it. **Never ask for, paste, echo or store the access token**: not in the chat, not in
+the config, not in `cryoet_project.json`, not in a log, and never print `~/.claude.json` (it holds the token). The
+config keeps only the server's name and a queue id.
+1. Ask for the Relay URL (e.g. `https://<host>:<port>`), nothing else. The MCP endpoint is `<url>/api/mcp`.
+2. In Relay's web UI the user opens *Personal settings -> Access tokens -> New token*, names it (e.g.
+   `claude-code`), and sets the access levels: **EditRun** is needed to create, configure, connect and queue jobs
+   (Read only allows monitoring; Manage is only needed to delete). The token is shown once; the user copies it.
+3. The user registers the server in their own terminal, pasting the token there (suggest the `!` prefix so it runs in
+   this session without the token entering the conversation):
+   `claude mcp add --transport http --scope user relay <url>/api/mcp --header "Authorization: Bearer <TOKEN>"`
+4. The new tools appear after the MCP connection is refreshed (`/mcp`, or restart the session). Verify by CALLING
+   `list_projects` and `list_queues` on the server (a registered server is not necessarily reachable; the check table
+   cannot tell). A TLS error on a self-signed certificate is the user's to resolve (trust the certificate); do not
+   suggest disabling verification.
+5. Show the queues and ask which one GPU work should use. Write
+   `--set EXECUTION_BACKEND=relay --set RELAY_MCP_SERVER=<name used in step 3> --set RELAY_QUEUE_ID=<id>`
+   (omit the queue id for Relay's local queue), then `check_config.sh`.
 
 ## 1b. Project intake (once per dataset) - Part 2 of `references/intake.md`
 1. Ask C1-C3 (project dir, raw data locations, name). List the data dirs to confirm counts (mdocs, movies, gain).
@@ -70,6 +100,11 @@ Agree the plan with the user before any compute. The stage graph and what each n
 
 ## 4. Run a stage (dispatch)
 One stage per subagent, so each skill's long instructions and tool output stay out of this conversation.
+- **Backend.** For warptools-preprocess, relion-refine and m-refine read `EXECUTION_BACKEND` (`cryoet_backend`) and
+  tell the subagent which one applies, with `RELAY_MCP_SERVER` and `RELAY_QUEUE_ID` when it is `relay`. A stage skill
+  follows its own "Relay backend" section when one exists. Relay support is added stage by stage: if the stage skill
+  has no such section yet, say so and ask whether to run that stage `direct` for now; never improvise a Relay
+  procedure. One stage run uses one backend, and a project record's earlier outputs stay valid either way.
 - Plugin install: use the agent `cryoet-skills:<stage>` if it is available (it preloads that skill).
 - Otherwise spawn a general-purpose subagent whose prompt starts: "Load the `<stage>` skill with the Skill tool and
   follow it." Then give: the project path, `cryoet_project.json` location, the exact inputs from the record, the

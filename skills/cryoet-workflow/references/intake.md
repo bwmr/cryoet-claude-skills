@@ -12,6 +12,7 @@ Source: `python3 $S/detect_env.py --json`. Write with `python3 $S/setup_config.p
 
 | id | question | how answered | config key(s) |
 |---|---|---|---|
+| A0 | Run WarpTools / RELION / M **directly** (skill scripts + this machine or Slurm) or **through Relay** (Relay MCP server builds and queues the jobs)? If Relay and no MCP server is registered, install it first (SKILL.md "Install the Relay MCP server"; the access token is never shared in chat or stored). `relay` skips A1-A7 and B2-B4. | ask (detect shows whether a Relay MCP server is registered; never default) | `EXECUTION_BACKEND`, `RELAY_MCP_SERVER`, `RELAY_QUEUE_ID` |
 | A1 | Which Slurm partition should GPU jobs use? (or: no Slurm, run on this workstation) | confirm: partitions with GPUs from `sinfo` | `SCHEDULER`, `SLURM_GPU_PARTITION` |
 | A2 | Which partition for CPU-only jobs (CTF summaries, STAR edits)? | confirm: GPU-less partitions | `SLURM_CPU_PARTITION` |
 | A3 | Does your site need `--account` or `--qos`? | confirm: `sacctmgr` accounts if exactly one | `SLURM_ACCOUNT`, `SLURM_QOS` |

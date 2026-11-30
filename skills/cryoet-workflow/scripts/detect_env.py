@@ -42,6 +42,35 @@ def slurm():
                                              "format=account"]).split()))}
 
 
+def relay_mcp():
+    """Find a registered Relay MCP server: {"name", "url", "scope"} or {}.
+
+    Reads only server NAMES and URLs from Claude Code's MCP config (~/.claude.json user + project scopes, ./.mcp.json).
+    Headers/env are never read into the result, so an access token cannot leak into output. A server counts as Relay
+    if its name contains 'relay' or its URL path ends in /api/mcp. Registered != connected: the caller still has to
+    call a tool (list_projects) to prove the session can reach it."""
+    cfg = os.path.expanduser("~/.claude.json")
+    found = []
+    try:
+        d = json.load(open(cfg))
+    except Exception:
+        d = {}
+    scopes = [("user", d.get("mcpServers") or {})]
+    for proj, pd in (d.get("projects") or {}).items():
+        scopes.append(("project:" + proj, (pd or {}).get("mcpServers") or {}))
+    try:
+        scopes.append(("mcp.json", json.load(open(".mcp.json")).get("mcpServers") or {}))
+    except Exception:
+        pass
+    for scope, servers in scopes:
+        for name, srv in servers.items():
+            url = (srv or {}).get("url") or ""
+            url = re.sub(r"//[^/@]*@", "//", url)  # drop any user:password@ in the URL
+            if "relay" in name.lower() or re.search(r"/api/mcp/?$", url):
+                found.append({"name": name, "url": url, "scope": scope})
+    return found[0] if found else {}
+
+
 def tools():
     names = ["WarpTools", "MTools", "MCore", "relion_refine_mpi", "relion_postprocess", "tomodrgn", "AreTomo3",
              "tiltalign", "imod", "chimerax", "ChimeraX", "noise2map", "mpirun", "srun", "conda", "module", "nvidia-smi"]
@@ -91,7 +120,9 @@ def propose(f):
                  (s.get("cpu_partitions") or [""])[0])
     tomodrgn_env = env_named(env, "tomodrgn")
     teamtomo_env = env_named(env, "teamtomo")
+    # EXECUTION_BACKEND is deliberately not proposed: direct vs relay is the user's choice (the skill asks).
     return {
+        "RELAY_MCP_SERVER": (f.get("relay_mcp") or {}).get("name", ""),
         "SCHEDULER": s["scheduler"],
         "SLURM_GPU_PARTITION": gpart, "SLURM_CPU_PARTITION": cpart,
         "SLURM_ACCOUNT": s.get("user_accounts", [""])[0] if len(s.get("user_accounts", [])) == 1 else "",
@@ -121,8 +152,15 @@ def main():
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--write", metavar="PATH")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--relay-mcp", action="store_true",
+                    help="print '<name><TAB><url>' of a registered Relay MCP server; exit 1 if none (for scripts)")
     a = ap.parse_args()
-    f = {"slurm": slurm(), "tools": tools(), "conda_envs": conda_envs()}
+    if a.relay_mcp:
+        r = relay_mcp()
+        if r:
+            print("%s\t%s" % (r["name"], r["url"])); return 0
+        return 1
+    f = {"slurm": slurm(), "tools": tools(), "conda_envs": conda_envs(), "relay_mcp": relay_mcp()}
     f["python"], f["python_version"] = good_python(f["conda_envs"])
     if a.json:
         print(json.dumps(f, indent=1, default=list)); return 0
@@ -138,6 +176,8 @@ def main():
         print("   %-22s gpus=%-22s limit=%-11s cpus=%s mem_mb=%s%s" % (n, ",".join(d["gpus"]) or "-", d["timelimit"],
               d["cpus"], d["mem_mb"], "  (default)" if d["default"] else ""))
     if s.get("user_accounts"): print("   accounts:", " ".join(s["user_accounts"]))
+    r = f["relay_mcp"]
+    print("== Relay MCP server:", ("registered as '%s' (%s, %s)" % (r["name"], r["url"], r["scope"])) if r else "not registered")
     print("== tools on PATH:", ", ".join(sorted(f["tools"])) or "none")
     print("== conda envs:", len(f["conda_envs"]), "(" + ", ".join(os.path.basename(e) for e in f["conda_envs"][:15]) + ")")
     print("== python with numpy/scipy/mrcfile/matplotlib:", f["python"] or "NONE FOUND", f["python_version"] or "")

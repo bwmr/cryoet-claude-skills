@@ -3,8 +3,13 @@
 # Written by the cryoet-workflow skill's `setup` step; every skill sources it. Plain bash: KEY="value".
 # Leave a key empty to mean "not installed / not used" -- skills then skip or ask.
 
-## --- Site / scheduler -------------------------------------------------------
-SCHEDULER="slurm"                 # slurm | none (run locally on a workstation)
+## --- How WarpTools / RELION / M jobs are run -------------------------------
+EXECUTION_BACKEND="direct"        # direct = the skills' own scripts + scheduler below | relay = jobs built and queued through the Relay MCP server
+RELAY_MCP_SERVER="relay"          # name the Relay MCP server is registered under in Claude Code (tools are mcp__<name>__*); only used when EXECUTION_BACKEND=relay
+RELAY_QUEUE_ID=""                 # Relay queue id (list_queues) for GPU jobs; empty = Relay's local queue. Not a secret; the access token never goes in this file
+
+## --- Site / scheduler (EXECUTION_BACKEND=direct) ----------------------------
+SCHEDULER="slurm"               # slurm | none (run locally on a workstation)
 SLURM_GPU_PARTITION=""            # e.g. gpu
 SLURM_GPU_PARTITION_ALT=""        # optional fallback partition
 SLURM_CPU_PARTITION=""            # CPU-only work (CTF summaries, STAR prep)
