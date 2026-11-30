@@ -133,7 +133,7 @@ runs locally.
    (`cmp -s`); the live species folder already holds the NEXT round's maps once another round has run. Hand it to
    chimerax-figures as the display map, with the RELION postprocess and local-resolution map of the same half-maps
    for the numbers and colours. **Display only**: never quote resolution, FSC or local resolution from it, and label
-   it "M denoised". Why: in a four-panel comparison of one EMPIAR-10499 ribosome round (RELION postprocess, RELION
+   it "M denoised". Why: in a four-panel comparison of one in-cell ribosome M round (worked example) (RELION postprocess, RELION
    local-resolution filtered, M filtsharp, M denoised; same mask, matched CNN contour volume) the user judged M's
    denoised map clearly best for RNA and secondary-structure detail.
 

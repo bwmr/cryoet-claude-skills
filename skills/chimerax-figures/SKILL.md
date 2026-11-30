@@ -82,7 +82,7 @@ the local-resolution map computed from the ORIGINAL half-maps (RELION `--locres`
 the CNN, label it "M denoised", and quote resolution only from the RELION postprocess of those half-maps. Without M,
 the local-resolution filtered map (RELION `*_locres_filtered.mrc`) is the next choice, then the global postprocess. If
 the user is unsure, offer a comparison bundle of these (case C, same mask, `--match-volume`) and let them pick: on
-EMPIAR-10499 they chose M denoised over RELION postprocess, RELION locres-filtered and M filtsharp.
+an in-cell ribosome dataset (worked example) the user chose M denoised over RELION postprocess, RELION locres-filtered and M filtsharp.
 
 Cases combine (C with B is the usual comparison figure). Only add what the user asked for - a single map needs no local
 resolution, no denoising, no placement matrix. `references/chimerax_syntax.md` has checked command syntax and traps;
