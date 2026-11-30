@@ -20,7 +20,10 @@ be verified it is marked OPEN. Never improvise around an OPEN item: ask, or use 
 ## 1. Project, space, view
 
 Ask which Relay project and space to use. For a NEW dataset make a new space: `create_space` needs an existing,
-writable directory (`rootDirectory`, absolute; same path on Relay and on the worker host). Then `create_view`. Job
+writable directory (`rootDirectory`, absolute; same path on Relay and on the worker host). Then `create_view`.
+Access is per token and per level (project, space, job): a token that can create spaces and jobs may still be refused
+`create_project` ("lacks EditRun access for Project operations"). Do not work around it: add the space to a project the
+user names, or ask them to create the project in Relay's UI or to issue a broader token. Job
 directories are `<space root>/<jobId>`: everything below reads from and writes to those, so record the space root.
 The director's PROJECT directory (holds `cryoet_project.json`) may be that space root or a sibling; ask.
 
@@ -57,8 +60,10 @@ Clone a job instead of re-running it when the old result matters.
 ## 3. Doing a step (same loop every time)
 
 1. `create_job` (typeGuid from `list_job_types`, looked up by typeName) -> `configure_job` -> `connect_jobs` for each
-   port -> `get_job` and READ BACK every parameter (types like `int3` take the form `get_job` shows; a value that did not
-   stick is reported there, not by `configure_job`).
+   port -> `get_job` and READ BACK every parameter (`configure_job` only says `ok`; a value that did not stick shows up
+   in `get_job`). Plain JSON values work, including lists for grid fields (`"MotionGridDims": [1, 1, 6]`,
+   `"CTFGridDims": [2, 2]`, `"TomogramDimensions": [4096, 4096, 1000]`). In-process jobs (frame-series import) run
+   when queued with no `queueId`, show `Running` for a few seconds while they render a preview card, then `Finished`.
 2. Show the user the parameters and the queue, get a yes, then `queue_job` with the right `queueId`. Parameters,
    connections and consumed upstream files cannot change while a job is owned; to change them, abort and clone.
 3. Do NOT sit in a polling loop. Submit, read `get_job` once to confirm it left Building, report, and come back on the
