@@ -121,7 +121,9 @@ resolved style. `check_cxc.py` reads the `# Style:` header line and only WARNs o
 - **Open every file first, then hide / nest / rename.** ChimeraX gives a freed top-level id to the next model opened.
 - **A local-resolution map must be a child of its density** (`rename #2 id #1.5`) before any `view matrix`: `color
   sample` reads it in scene coordinates, so if the density moves without it the colours stick in place.
-- **After nesting, `#1` also means `#1.5`.** Use `#!1` for `volume`, `color sample` targets and name `rename`s.
+- **After nesting, `#1` also means `#1.5`.** Use `#!1` for `volume` and name `rename`s. `surface dust` and `color
+  sample` need the surface: target the child `#1.1` (`#!1` has no surfaces -> "No surfaces specified", which aborts
+  the script: no dust, no colours).
 - **Never `tile` with `color sample`**: it moves top-level models only. Put side-by-side offsets in `view matrix`.
 - **Comments are whole lines starting with `#`** (or `; # ...`). `cmd # note` is parsed as an atom spec and errors.
 - **Compare like with like**: denoise or filter all compared maps identically, say so in the labels, and quote FSC /
