@@ -18,7 +18,7 @@ if [ "$backend" = relay ]; then
   else row backend ok "relay via MCP server '$RELAY_MCP_SERVER' (${relay_line#*$'\t'}); registered only - prove it with list_projects"; fi
 else row backend ok "direct (skill scripts + scheduler)"; fi
 # scheduler
-if [ "$backend" = relay ]; then row scheduler ok "not used for warp/relion/M (Relay queues; RELAY_QUEUE_ID=${RELAY_QUEUE_ID:-<local>})"
+if [ "$backend" = relay ]; then row scheduler ok "not used for warp/relion/M (Relay queues: heavy=${RELAY_QUEUE_ID:-<local>}, light=${RELAY_QUEUE_LIGHT_ID:-<local>})"
 elif [ "$SCHEDULER" = slurm ]; then
   if ! command -v sbatch >/dev/null; then row scheduler FAIL "SCHEDULER=slurm but sbatch not found"
   elif [ -z "${SLURM_GPU_PARTITION:-}" ]; then row scheduler FAIL "SLURM_GPU_PARTITION empty"
