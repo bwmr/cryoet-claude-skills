@@ -17,7 +17,7 @@ Verdicts it prints and what they mean:
                    RUNNING. --stall-min defaults to $STALL_MIN or 90: pass the same value the refine3d.sbatch job got
   CRASHED          fatal pattern in a log (KERNEL_ERROR, illegal memory access, Segmentation fault, MPI_ABORT,
                    error-code 700, Aborted, core dumped, srun: error, CUFFT_ALLOC_FAILED)
-  DONE             RELION_JOB_EXIT_SUCCESS present (authoritative; sacct may say FAILED after a teardown crash)
+  DONE             RELION_JOB_EXIT_SUCCESS (or Relay's SUCCESS file) present (authoritative; sacct may say FAILED after a teardown crash)
 """
 import argparse, glob, os, re, shutil, statistics, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "_lib"))
@@ -133,7 +133,8 @@ def main():
         fr = re.findall(r"Final resolution.*?([\d.]+)", txt)
         if fr:
             print(f"log {os.path.basename(lp)}: final resolution {fr[-1]} A")
-    done = os.path.exists(os.path.join(d, "RELION_JOB_EXIT_SUCCESS"))
+    # RELION's own marker, or Relay's SUCCESS file (the Relay backend: <space root>/<jobId>/SUCCESS)
+    done = any(os.path.exists(os.path.join(d, m)) for m in ("RELION_JOB_EXIT_SUCCESS", "SUCCESS"))
     if done:   # RELION often segfaults in MPI teardown AFTER writing the marker: known and harmless
         verdicts = [v.replace("CRASHED? fatal pattern(s)", "teardown crash after success (harmless):") for v in verdicts]
     state = ""

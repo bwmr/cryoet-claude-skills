@@ -1,6 +1,6 @@
 ---
 name: relion-refine
-description: Export cryo-ET particle series with WarpTools ts_export_particles --2d and run RELION 5 gold-standard 3D auto-refine (relion_refine_mpi) on a Slurm cluster or a workstation - preflight checks, reference/mask preparation, reference hand and greyscale checks, preread-vs-scratch RAM sizing, job submission, monitoring with crash/stall detection, and postprocess with an honest FSC readout (also for half-maps from other programs). Use this whenever the user wants to extract/export particles for RELION, refine a particle set, re-refine a subset, continue or resume a refinement, check why a refine is slow or stuck, size GPUs/MPI ranks/memory for relion_refine_mpi, or postprocess/measure a refinement or a pair of half-maps - even if they only say "refine these particles", "run auto-refine" or "export at 2 A box 200". Particle-series (2D) pipeline only, RELION 5+.
+description: Export cryo-ET particle series with WarpTools ts_export_particles --2d and run RELION 5 gold-standard 3D auto-refine (relion_refine_mpi) on a Slurm cluster or a workstation, directly or through the Relay MCP server (EXECUTION_BACKEND=relay) - preflight checks, reference/mask preparation, reference hand and greyscale checks, preread-vs-scratch RAM sizing, job submission, monitoring with crash/stall detection, and postprocess with an honest FSC readout (also for half-maps from other programs). Use this whenever the user wants to extract/export particles for RELION, refine a particle set, re-refine a subset, continue or resume a refinement, check why a refine is slow or stuck, size GPUs/MPI ranks/memory for relion_refine_mpi, or postprocess/measure a refinement or a pair of half-maps - even if they only say "refine these particles", "run auto-refine" or "export at 2 A box 200". Particle-series (2D) pipeline only, RELION 5+.
 ---
 
 # RELION 5 particle-series refinement (export -> refine -> measure)
@@ -14,6 +14,20 @@ workflows are different programs with different flags - do not mix advice).
 Read `references/lessons.md` before anything non-routine (slow first iteration, odd FSC, comparing programs or
 arms, duplicates, an external reference). `references/worked-example-empiar10499.md` shows the procedure on public
 data.
+
+## Backend (decide first)
+
+```bash
+source "${CLAUDE_SKILL_DIR}/scripts/_lib/cryoet_config.sh" || exit   # no config -> run the cryoet-workflow setup first
+cryoet_backend        # prints direct | relay
+```
+- `direct`: follow this file as written.
+- `relay`: the jobs are built, connected and queued through the Relay MCP server. Follow `references/relay.md` INSTEAD of
+  "Setup check", the `sbatch` block of step 7 and "Submitting and monitoring"; keep "Always ask", the reasoning of steps 0-6,
+  "General rules" and "Never". Relay cannot resume a refinement, has no preread option, no particle subset and no same-half
+  duplicate policy: `relay.md` says what to do instead and when to offer the direct backend.
+- One run uses one backend. Read-only helpers (`dedup_audit.py`, `refine_status.py`, `fsc_report.py`, `estimate_ram.py`,
+  `prep_reference.py` writing outside job directories) work with both.
 
 ## Setup check
 
@@ -201,6 +215,7 @@ reference project or another user's folders.
 
 ## References
 
+- `references/relay.md` - the same stage through the Relay MCP server (EXECUTION_BACKEND=relay).
 - `references/lessons.md` - the rules above with their symptoms and checks (export, layout, greyscale, hand, masks,
   measuring, shell traps in job scripts).
 - `references/worked-example-empiar10499.md` - the procedure on a public ribosome dataset.

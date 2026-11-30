@@ -1,0 +1,127 @@
+# relion-refine through Relay (EXECUTION_BACKEND=relay)
+
+Use this file INSTEAD of SKILL.md "Setup check", step 2's script, step 7's `sbatch` block and "Submitting and monitoring".
+Keep "Always ask", the ideas in steps 0-6 (duplicates, reference and hand, memory), "General rules" and "Never": they
+describe the data and RELION, not the launcher. Relay's MCP tools are `mcp__<RELAY_MCP_SERVER>__*`. Facts below were checked
+in Relay's source or on real jobs; anything not confirmed is marked OPEN or untested. For loop mechanics (create ->
+configure -> connect -> read back -> confirm -> queue, no polling, queues by job type, never touch jobs you did not
+create) read warptools-preprocess `references/relay.md` sections 0-3 once; they apply unchanged. This skill is RELION 5
+tomography (particle series, `--ios`) only.
+
+## 1. The chain
+
+| step | Relay job (typeName) | runs | queue | notes |
+|---|---|---|---|---|
+| positions | Import particle positions | copies a STAR | light | `PixelSize` = the coordinate unit of the file (the direct skill's `--coords_angpix`); out `Particles` (no optimisation set) |
+| export | Extract particles (Tilt-series.Extraction) | `ts_export_particles` | heavy (GPU) | `OutputType=Tiltseries`, `StackFormat=Relion` (premultiplied; `Beam` = unpremultiplied for tomoDRGN); in `TiltSeries` + `Positions`; out `Particles` with `particles.star`, `particles_tomograms.star`, `particles_optimisation_set.star` |
+| duplicates | Deduplicate particles | `beam deduplicate` | heavy | `Distance` 20 A, `Removal` Worse\|Both, `Score` Auto; accepts several `Particles` inputs and merges; needs the `beam` tool on the Relay host |
+| reference | Initial reference | `relion_refine --grad --denovo_3dref` | heavy (GPU) | de novo from particles, not from a map; `NClasses` K, `NIterations` 100, `TauFudge` 4 |
+| reference (given) | Import map | copies one map | light | one map only (average); marked not-absolute-scale |
+| mask | Create mask / Import mask | `relion_mask_create` / copy | heavy (CPU) / light | `BinarizationThreshold`, `ExtendMaskBy`, `SoftEdgeWidth` |
+| refine | 3D refinement | `mpirun -n NProcesses relion_refine_mpi` | heavy (GPU) | in `Particles`, `Reference` (MapList), `Mask` (optional); out `Particles`, `Reference`, `Mask` |
+| measure | Post-processing | `relion_postprocess` | heavy (CPU) | in `Map` (needs half-maps) and `Mask`; out `MapUnmasked`, `MapMasked` |
+| selection | Particle selection, 3D class selection | none | light | UI-driven only: their filters and chosen classes are not settable through MCP. Ask the user to do them in Relay |
+
+Which type may use which queue is in the warptools reference (section 0 and 2): every row marked heavy is a cluster job
+and FAILS on the local queue; `queue_job` does not check.
+
+## 2. What differs from running relion_refine_mpi yourself
+
+- **No resume.** A re-run wipes the job directory and starts from iteration 0 (`--continue` does not exist). To keep a
+  result, clone the job before changing anything. Aborting leaves the iterations written so far (partial results). So the
+  direct skill's "resubmit the identical command to continue" does not apply: a crash costs the whole run; size memory
+  and GPUs conservatively and run the smoke test first.
+- **Fields are rewritten.** `HealpixOrder` N emits `--healpix_order max(1, N-1)`: the direct skill's `HEALPIX=2` is
+  `HealpixOrder = 3`. `OffsetSampling` S emits `--offset_step 2*S`. `LocalSearchesFrom` goes to
+  `--auto_local_healpix_order` unchanged. Read the emitted flags back from the top of `get_job_stdout` / `submit.sh`.
+- **Always emitted:** `--auto_refine --split_random_halves --oversampling 1 --flatten_solvent --norm --scale --pad 2
+  --pool 10 --dont_combine_weights_via_disc`. `MaskWithZeros` (default true) adds `--zero_mask`, as the direct script does.
+  `--tau2_fudge` always (`TauFudge`, 1).
+- **Reference is the average map only** (`--ref` = the Reference port's average map). A reference that has only
+  half-maps (a default Reconstruct map) gives a bare `--ref`; never use one.
+- **Greyscale is automatic.** `--firstiter_cc` is added when the reference is not absolute-scale (Import map, Reconstruct
+  map); refine and Initial-reference outputs are absolute-scale. That is the direct skill's `EXTERNAL_REF=1`, except you
+  cannot diagnose "without `--firstiter_cc`": an imported reference always runs with it (so iteration 1 always looks
+  perfect; judge a foreign reference by the hand test below, not by iteration 1). Set `InitialLowPass` 60 for an external
+  reference, 40 for your own.
+- **Grid mismatch.** `AutoResizeReference` (default true) emits `--trust_ref_size`; what RELION does with it is OPEN. Put
+  reference and mask on the exact export grid yourself (`prep_reference.py`, below) and set `AutoResizeReference` false so
+  a mismatch fails loudly instead of being silently interpreted.
+- **Mask:** connecting one adds `--solvent_mask` AND `--solvent_correct_fsc`. Always connect a mask for the final refine.
+- **No `--preread_images` option, no GPU ids.** `UseScratch` (a path) becomes `--scratch_dir`. `--gpu` is bare: RELION
+  uses every GPU the job can see; `NGpus` is only the queue request. Preread goes in `AdditionalArguments`
+  (`--preread_images`) and then `UseScratch` must be EMPTY (never both).
+- **Resources:** `NProcesses` (MPI ranks; odd, >= 3: GPUs + 1), `NThreads` (per rank), `MemoryPerWorker` GB with total
+  `(NProcesses - 1) * MemoryPerWorker`. Leave `UseWorkerPool` off (it replaces MPI with `relion_refine_pool` on an external
+  scheduler; the user asks for that explicitly).
+- **Offset units: OPEN.** `OffsetRange`/`OffsetSampling` say Angstrom in Relay; the direct skill says export pixels. Read
+  the "Offset search range= ... Angstroms" line in the first iteration's log against the values entered and ask before
+  relying on either.
+- **Never in `AdditionalArguments`:** `--maxsig`, `--delete_intermediate`, `--preread_images` together with a scratch path,
+  `--denovo_3dref` (use the Initial reference job).
+
+## 3. Procedure
+
+1. **Ask** (SKILL.md "Always ask"): export pixel size and box; GPUs. Then read, not ask: coordinate unit, expected counts,
+   which tilt-series output holds the geometry, particle diameter.
+2. **Export.** If particles were already exported at the wanted pixel size and box on the same geometry, reuse that
+   Extract job's output; otherwise create an Extract particles job (`OutputPixelSize`, `OutputBoxSize`, `ParticleDiameter`,
+   `NGpus`). It copies the upstream XMLs when staged, which is the direct skill's "isolate the geometry" for free; if M
+   ever refined those XMLs, import them with Cs reset first (m-refine). Check on disk in the job directory: particles and
+   tilt-series counts against the expected numbers (a few fewer is normal when edge particles lack tilts), no negative
+   coordinates, optics `_rlnImagePixelSize`/`_rlnImageSize` equal what you asked, premultiplied as intended. OPEN: the
+   direct skill replaces WarpTools 2.0.0's optimisation set (empty `_rlnTomoParticlesFile`, relative image paths) with its own;
+   the example projects refined from Relay's, so it normally works, but check `particles_optimisation_set.star` names an
+   existing particles file before queueing a refine.
+3. **Duplicates, before EVERY refinement** (cross-half pairs invalidate the FSC and cannot be fixed afterwards). Run
+   Deduplicate particles, then confirm with the read-only audit on its output:
+   `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/dedup_audit.py" --star <space root>/<dedup jobId>/particles.star --radius 20`
+   (expect 0 pairs). Relay's dedup has no same-half policy and keeps the best-scoring twin; after a refinement, re-audit the
+   REFINED centres (`run_data.star`, add `--coords-angstrom` only for `fold_origins.py` output) because re-picks converge.
+4. **Reference and mask.** Own map: use the Initial reference output (K=1 connects to Refine 3D's Reference; K>1 needs a
+   class selection, which is UI-only) or a previous refinement's `Reference`. External or flipped map: build it on the export
+   grid first, outside any Relay job directory:
+   `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/prep_reference.py" --ref map.mrc --angpix <export A/px> --box <box> --lowpass <A> --out ref.mrc`
+   (add `--flip z --out ref_zflip.mrc` for the other hand), then Import map. Masks: size by VOLUME, not diameter
+   (`prep_reference.py --mask ... --mask-volume-check <A^3>` also clamps to [0,1]); Create mask from a refined map or Import mask.
+5. **Reference hand, mandatory when the reference did not come from these particles** (a wrong-hand seed does not error:
+   it converges to the wrong hand and stalls). Untested in Relay and costly (no particle subset exists): the Relay form is two
+   Refine 3D jobs, one per hand (Import map of `ref.mrc` and of `ref_zflip.mrc`), same particles, `AdditionalArguments`
+   `--iter 3`; compare the iteration-3 resolution and posteriors (`refine_status.py --jobdir <job dir>` prints both;
+   clearly sharper = that hand; a tie = undetermined, ask). Because Relay always adds `--firstiter_cc`, only the direct
+   skill's step 5b applies. The direct backend's `bench_iter1.sbatch` (1 GPU, N=200) is the cheaper test where RELION is
+   installed on this machine: offer it. Record the decision in `decisions` either way.
+6. **Memory.** `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/estimate_ram.py" --star <particles_abspath-style STAR> --gpus G
+   --node-ram-gb <queue node RAM>` picks preread vs scratch: preread = `AdditionalArguments --preread_images` and empty
+   `UseScratch`; scratch = `UseScratch` set to node-local disk. Set `MemoryPerWorker` so that `(NProcesses - 1) *
+   MemoryPerWorker` is the estimate. A Managed queue has fixed capacity; a request above it waits.
+7. **Refine.** Create Refine 3D: `Particles` <- dedup (or extract), `Reference`, `Mask`; set the fields from "Always
+   ask" and section 2 (`MaskDiameter` = particle diameter, `Symmetry`, `HealpixOrder` 3, `OffsetRange` 5, `OffsetSampling` 1,
+   `LocalSearchesFrom` 4-5, `DoCtfCorrection` true, `InitialLowPass`, `UseBlush` false unless asked, `NGpus`, `NProcesses`
+   = GPUs + 1, `NThreads`, `MemoryPerWorker`, `UseScratch`). Show the user the parameters and queue, then `queue_job` with the
+   heavy queue. Do not wait: report and return on the next turn.
+8. **Monitor.** `get_job_log` with `iteration` (the RELION lines for that iteration: resolution, accuracy, sampling) and
+   `get_job_stdout`. For the verdicts of the direct skill run, read-only, on the job directory
+   `<space root>/<jobId>`: `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/refine_status.py" --jobdir <dir> [--input-n N]`
+   (it reads Relay's layout and its `SUCCESS` marker; Relay keeps only the newest iteration files, so the table is short).
+   Relay status `Finished` plus the `SUCCESS` file decides success, not an exit code. A crash or stall means a full re-run:
+   say so before cancelling anything (abort only your own job).
+9. **Measure.** Create Post-processing: `Map` <- the refine's `Reference` port (it needs the half-maps), `Mask`, and
+   `CalibratedPixelSize` = the true export pixel size from the optics table (not the half-map header, which RELION rounds;
+   -1 would use the header). `EstimateBfactor` or `ManualBfactor`, `DetectorMtf` if known. Then
+   `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/fsc_report.py" <space root>/<postprocess jobId>/postprocess.star`:
+   FSC 0.143 and `fscrand_hi` (<= 0.05 or the mask is too tight). A resolution equal to 2 x the pixel size is the Nyquist
+   limit, not a measurement: re-export at a finer pixel size. Local resolution is not available in Relay: use the direct
+   backend's `postprocess.sbatch LOCRES=1`. Another program's half-maps (M) cannot be imported into Relay (Import map takes
+   one map): measure them with `postprocess.sbatch HALF1 HALF2 ANGPIX OUTDIR` locally, with `OUTDIR` outside every Relay job
+   directory.
+
+**Report** as in SKILL.md: particles in, particles in `run_data.star`, iterations, masked resolution, fscrand_hi, mask
+(file + volume), duplicates removed, with raw counts.
+
+## 4. Record
+
+`project_state.py add <PROJECT> refinements '{"name", "relay": {"project_id", "space_id", "job_id"}, "dir": "<space root>/<jobId>",
+"data_star": ".../run_data.star", "half1": ".../run_half1_class001_unfil.mrc", "half2": ".../run_half2_class001_unfil.mrc",
+"mask": ..., "angpix": ..., "box": ..., "n_particles": ..., "resolution_A": ..., "fsc_criterion": "0.143 masked"}'`. Downstream Relay
+stages (M) connect by job id and port; the paths serve the helper scripts and direct-backend steps.
