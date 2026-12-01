@@ -30,11 +30,15 @@ echo "style: ${CHIMERAX_STYLE:-default}"
   calc_level_ChimeraX (https://github.com/mariacarreira/calc_level_ChimeraX, AGPL-3.0; cite Kinman, Carreira et al.
   2024, SIREn): `CALC_LEVEL_REPO` = a clone with `tar -xzf weights.tar.gz` done, plus torch in `CRYOET_PYTHON` (the
   CPU build is enough; seconds per map).
-  **If it is not configured, ASK before any figure work**: "Contour levels are best chosen by the calc_level_ChimeraX
-  CNN. May I download it from GitHub (AGPL-3.0) into <dir> and run it?" On yes: `git clone` it (next to the user's
-  other tools, or where they say), `tar -xzf weights.tar.gz` inside it, check `"$CRYOET_PYTHON" -c "import torch"`
-  (if torch is missing, ask before installing it), then record it with the cryoet-workflow setup
-  (`setup_config.py --set CALC_LEVEL_REPO=<path> --write`). Only if the user declines, or the CNN cannot run (no torch,
+  **If it is not configured, ask - but never stop at the question.** In the same reply: (1) ask "Contour levels are
+  best chosen by the calc_level_ChimeraX CNN. May I download it from GitHub (AGPL-3.0) into <dir> and run it?";
+  (2) give the exact install steps for a yes: `git clone https://github.com/mariacarreira/calc_level_ChimeraX <dir>`,
+  `tar -xzf weights.tar.gz` inside it, `"$CRYOET_PYTHON" -c "import torch"` (ask before installing torch if missing),
+  `setup_config.py --set CALC_LEVEL_REPO=<dir> --write` (cryoet-workflow), then the `calc_level.py` command;
+  (3) give the FALLBACK command for a no (`calc_level.py ... --mw KDA` / `--volume`), labelled as such; and (4) do all
+  the work that does not depend on the level: the spec with `"level": <from calc_level.py>`, the `write_cxc.py` and
+  `check_cxc.py` commands, the README draft. Build the final bundle once the user answers. Do not download without a
+  yes, and do not silently ship a fallback-level figure. Only if the user declines, or the CNN cannot run (no torch,
   non-cubic box), fall back to `--mw KDA` / `--volume A3`; then the header, README and your reply must say a FALLBACK
   rule was used and why. Why so strict: on a 3.7 A in-cell ribosome map the mass rule (2.4 MDa) enclosed 2.4x the
   CNN's volume and the user judged that figure bad - a mass guess is fragile on soft-masked in-cell maps with weak
