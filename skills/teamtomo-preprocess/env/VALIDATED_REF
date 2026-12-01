@@ -1,0 +1,5 @@
+caf1f46137d4b062b253396f4db045f82b9bc7f7
+# The teamtomo-workflows commit this skill was validated against (first line; the rest is comments).
+# It pins teamtomo/teamtomo @ 898351d plus torch-tilt-series / torch-cubic-spline-grids from jtcarrion/teamtomo @ 7d7b58d
+# (from_warp_xml, before teamtomo/teamtomo#159 was merged). Bump this line ONLY after re-validating (references/notes.md,
+# "Dependency chain and upgrades"). install_env.sh checks it out by default; _tt.py --check / plan_shards.py warn on a mismatch.

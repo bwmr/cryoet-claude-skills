@@ -13,7 +13,7 @@ import argparse, hashlib, json, os, subprocess, sys
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _tt import repo_path  # noqa: E402
+from _tt import repo_path, check_commit  # noqa: E402
 
 REPO = None   # set in main() so --help works without the repo
 
@@ -33,6 +33,8 @@ def main():
     a = ap.parse_args()
     global REPO
     REPO = Path(repo_path())
+    global VAL
+    VAL = check_commit(str(REPO))
     from teamtomo_workflows import load_config
     from teamtomo_workflows.inputs import discover
     from teamtomo_workflows import outputs as O
@@ -74,7 +76,7 @@ def main():
     man = {"config": str(Path(a.config).resolve()), "config_sha256": hashlib.sha256(Path(a.config).read_bytes()).hexdigest(),
            "workflow": cfg["workflow"], "output_root": cfg["output"]["root"],
            "input": cfg["input"].get("warp_project") or cfg["input"].get("stacks"),
-           "repo": str(REPO), "repo_commit": git("rev-parse", "HEAD"), "repo_dirty": bool(git("status", "--porcelain")),
+           "repo": str(REPO), "repo_commit": git("rev-parse", "HEAD"), "validated_commit": VAL[1], "is_validated_commit": VAL[2], "repo_dirty": bool(git("status", "--porcelain")),
            "python": sys.executable, "packages": versions(), "overwrite": a.overwrite,
            "slurm_job": os.environ.get("SLURM_JOB_ID"), "node": os.uname().nodename,
            "n_discovered": len(series), "n_done_before": done, "shards": shards, "disk_estimate_gb": round(est / 1e9, 2)}
