@@ -33,7 +33,9 @@
 | colours | from the style (`models`, `closeup` blocks) | keep consistent across figures |
 
 ## Levels - computed, never typed
-- Overview: `calc_level.py --mw KDA` / `--volume`, or the CNN level.
+- Overview: the CNN level (default; ask to install calc_level_ChimeraX if missing); `--mw KDA` / `--volume` only as a
+  stated fallback. If the map's CNN level already encloses the ligand (CNN level <= 0.8 x median at the ligand atoms),
+  use it for the close-up too: a map-defined level avoids the ligand-derived bias described below.
 - Close-up mesh: `calc_level.py map.mrc --ligand-median model.cif --ligand RES` = 0.8 x median map value at the ligand's
   heavy atoms, so the ligand sits just inside the mesh. **The answer depends on which fitted model you sample** (models of
   the same complex can differ by ~15%): name the model in the header.

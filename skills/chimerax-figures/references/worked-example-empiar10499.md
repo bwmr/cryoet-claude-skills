@@ -12,7 +12,8 @@ indicative only.
   them inside one bundle.
 - **Reflection bug**: eigenvector-based docking once returned a det -1 "rotation" and docked the model mirrored; the
   superposition RMSD gate (tens of Å instead of ~1 Å) caught it.
-- **Levels**: 70S ~2.5 MDa -> `--mw 2500` (~3.0e6 Å^3). Per-map CNN levels on two 70S maps enclosed volumes ~15% apart,
+- **Levels**: use the CNN (later finding: on a 3.7 Å in-cell 70S map the mass rule `--mw 2400` enclosed 2.4x the CNN's
+  volume and the user judged that figure bad; the early `--mw 2500` (~3.0e6 Å^3) levels here are superseded). Per-map CNN levels on two 70S maps enclosed volumes ~15% apart,
   hence `--match-volume` for comparisons. The ligand-median close-up level differed ~15% between fitted models (8P7X vs
   7OOD): name the model.
 - **Local resolution**: fill outside the mask before display; RELION and M use different filler values.
