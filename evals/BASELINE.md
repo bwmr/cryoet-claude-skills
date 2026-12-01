@@ -15,6 +15,8 @@ After this run: teamtomo stop rule narrowed (hand-off/status don't need TeamTomo
 
 Edit rubrics in `graders/criteria.md.src`, then `python3 tools/split_rubrics.py`. Fixture config:
 `evals/_fixtures/config-generic.sh`, then `tools/make_eval_scaffolds.sh`.
+| 2026-12-01 | 12405fb (0.1.1, teamtomo-preprocess only) | 5/5 | 21/26 (baseline 21/26); xml-to-tomograms-4gpu reruns 6/6, 5/6 (first run 3/6 = noise) | $2.04 |
+
 0.1.1 notes: first 0.1.1 run scored chimerax-figures ~9/25 because 'ask before installing the CNN' made the agent stop at
 the question; fixed in bf15792 (ask AND give install + fallback commands + all level-independent work). The #1.1 regression
 items pass. ligand-closeup c1/c2 stay strict: with no shell the levels are conditional placeholders, which judges score as FAIL.
