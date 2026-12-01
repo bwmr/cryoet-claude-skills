@@ -19,17 +19,31 @@ never by a render you claim to have seen. Say that plainly in the reply.
 ```
 source "${CLAUDE_SKILL_DIR}/scripts/_lib/cryoet_config.sh"     # loads ~/.config/cryoet-skills/config.sh
 cryoet_require CRYOET_PYTHON || echo "set CRYOET_PYTHON (python with numpy, scipy, mrcfile; gemmi for ligands)"
-cryoet_have calc_level && echo "CNN contour levels available" || echo "no CNN: use --mw / --volume / --ref-level"
+cryoet_have calc_level && echo "CNN contour levels available" || echo "no CNN: ASK the user to install it (see CNN levels below)"
 cryoet_have noise2map  && echo "Noise2Map available"           || echo "no Noise2Map: no denoised comparisons"
 cryoet_have chimerax   && echo "CHIMERAX_BIN=$CHIMERAX_BIN"    || echo "ChimeraX not configured here: deliver script + bundle"
 echo "style: ${CHIMERAX_STYLE:-default}"
 ```
 - `write_cxc.py` / `check_cxc.py` are stdlib-only (Python 3.6+, any locale) and run with any `python3`, even with no
   config. The map tools (`calc_level`, `fill_locres`, `place_matrix`, `set_origin`) need `"$CRYOET_PYTHON"`.
-- **CNN levels** (optional): `CALC_LEVEL_REPO` = a clone of https://github.com/mariacarreira/calc_level_ChimeraX
-  (AGPL-3.0; cite Kinman, Carreira et al. 2024, SIREn) with `tar -xzf weights.tar.gz` done, plus torch in
-  `CRYOET_PYTHON`. Without it, use `--mw KDA` / `--volume A3`, and **say which rule was used**. A user with ChimeraX can
-  also install that repo as a ChimeraX plugin and run `volume calc_level #1` locally; pass the result as `--ref-level`.
+- **CNN levels - the recommended default for every figure.** Contour levels come from the 3D-CNN of
+  calc_level_ChimeraX (https://github.com/mariacarreira/calc_level_ChimeraX, AGPL-3.0; cite Kinman, Carreira et al.
+  2024, SIREn): `CALC_LEVEL_REPO` = a clone with `tar -xzf weights.tar.gz` done, plus torch in `CRYOET_PYTHON` (the
+  CPU build is enough; seconds per map).
+  **If it is not configured, ask - but never stop at the question.** In the same reply: (1) ask "Contour levels are
+  best chosen by the calc_level_ChimeraX CNN. May I download it from GitHub (AGPL-3.0) into <dir> and run it?";
+  (2) give the exact install steps for a yes: `git clone https://github.com/mariacarreira/calc_level_ChimeraX <dir>`,
+  `tar -xzf weights.tar.gz` inside it, `"$CRYOET_PYTHON" -c "import torch"` (ask before installing torch if missing),
+  `setup_config.py --set CALC_LEVEL_REPO=<dir> --write` (cryoet-workflow), then the `calc_level.py` command;
+  (3) give the FALLBACK command for a no (`calc_level.py ... --mw KDA` / `--volume`), labelled as such; and (4) do all
+  the work that does not depend on the level: the spec with `"level": <from calc_level.py>`, the `write_cxc.py` and
+  `check_cxc.py` commands, the README draft. Build the final bundle once the user answers. Do not download without a
+  yes, and do not silently ship a fallback-level figure. Only if the user declines, or the CNN cannot run (no torch,
+  non-cubic box), fall back to `--mw KDA` / `--volume A3`; then the header, README and your reply must say a FALLBACK
+  rule was used and why. Why so strict: on a 3.7 A in-cell ribosome map the mass rule (2.4 MDa) enclosed 2.4x the
+  CNN's volume and the user judged that figure bad - a mass guess is fragile on soft-masked in-cell maps with weak
+  periphery. A user with ChimeraX can also install the repo as a ChimeraX plugin and run `volume calc_level #1`
+  locally; pass the result as `--ref-level`.
 - **ChimeraX here** (`CHIMERAX_BIN` set and runnable on this machine): you may *offer* an offscreen syntax test
   (`$CHIMERAX_BIN --nogui --offscreen --exit figure.cxc` from inside the bundle, after asking - it loads every map;
   offscreen rendering needs a ChimeraX build with OSMesa). Otherwise never
@@ -65,6 +79,15 @@ python3 "$PS" add "$PROJECT" figures '{"name": "fig1", "bundle_dir": "figures/fi
 | C. Several maps compared | 2+ maps, maybe different software/hand/pixel size, often with B | `references/multimap.md` (+ localres.md) |
 | D. Density + fitted model (+ ligand) | map + .cif/.pdb, ligand residue name | `references/model_ligand.md` |
 
+**Which map to display.** For a final figure meant to show high-resolution detail (RNA grooves, helices, secondary
+structure), the recommended display map is **M's denoised map** of the best round when the data went through M
+(`<sp>_denoised.mrc`, from the species version that matches that round - see the m-refine skill, step 9). Colour it by
+the local-resolution map computed from the ORIGINAL half-maps (RELION `--locres` on the same half-maps), contour it with
+the CNN, label it "M denoised", and quote resolution only from the RELION postprocess of those half-maps. Without M,
+the local-resolution filtered map (RELION `*_locres_filtered.mrc`) is the next choice, then the global postprocess. If
+the user is unsure, offer a comparison bundle of these (case C, same mask, `--match-volume`) and let them pick: on
+an in-cell ribosome dataset (worked example) the user chose M denoised over RELION postprocess, RELION locres-filtered and M filtsharp.
+
 Cases combine (C with B is the usual comparison figure). Only add what the user asked for - a single map needs no local
 resolution, no denoising, no placement matrix. `references/chimerax_syntax.md` has checked command syntax and traps;
 skim it before writing any command not generated by `write_cxc.py`.
@@ -86,8 +109,9 @@ skim it before writing any command not generated by `write_cxc.py`.
    - denoising for comparisons: `scripts/noise2map.sbatch` via `cryoet_submit gpu 1 ...` (case C; optional, ask first).
    Bundle large maps by symlink when the user will copy with `rsync -L`; otherwise copy only what the figure needs.
 3. **Contour levels**, `"$CRYOET_PYTHON" scripts/calc_level.py ... --json <bundle>/levels.json` - computed, never guessed:
-   - one map: CNN if configured, else `--mw KDA` (ask for the mass if unknown) or `--volume A3`;
-   - comparisons: ONE rule for all maps - `--match-volume` (CNN or `--ref-level`) or `--mw`;
+   - one map: the CNN (default; no rule flag). Not configured -> ask to install it first (Setup check). `--mw KDA` /
+     `--volume A3` only as a stated fallback when the user declines or the CNN cannot run;
+   - comparisons: ONE rule for all maps - `--match-volume` with the CNN (or `--ref-level`); `--mw` only as fallback;
    - ligand close-up: `--ligand-median model.cif --ligand RES`.
    Copy the output's `rule` into the spec's `level_rule`. Compute levels on the maps exactly as displayed (masked
    maps if you show masked maps - see "In-cell maps" below).
@@ -121,11 +145,14 @@ resolved style. `check_cxc.py` reads the `# Style:` header line and only WARNs o
 - **Open every file first, then hide / nest / rename.** ChimeraX gives a freed top-level id to the next model opened.
 - **A local-resolution map must be a child of its density** (`rename #2 id #1.5`) before any `view matrix`: `color
   sample` reads it in scene coordinates, so if the density moves without it the colours stick in place.
-- **After nesting, `#1` also means `#1.5`.** Use `#!1` for `volume`, `color sample` targets and name `rename`s.
+- **After nesting, `#1` also means `#1.5`.** Use `#!1` for `volume` and name `rename`s. `surface dust` and `color
+  sample` need the surface: target the child `#1.1` (`#!1` has no surfaces -> "No surfaces specified", which aborts
+  the script: no dust, no colours).
 - **Never `tile` with `color sample`**: it moves top-level models only. Put side-by-side offsets in `view matrix`.
 - **Comments are whole lines starting with `#`** (or `; # ...`). `cmd # note` is parsed as an atom spec and errors.
 - **Compare like with like**: denoise or filter all compared maps identically, say so in the labels, and quote FSC /
-  local-resolution numbers from the ORIGINAL maps.
+  local-resolution numbers from the ORIGINAL maps. (Showing several filters of ONE reconstruction - e.g. postprocess
+  vs M denoised - is fine when each panel is labelled with its processing.)
 - **Same contour rule for every compared map**, stated in the header (`Level rule:`) and the README: one documented
   rule (`--match-volume`, `--mw` or `--ref-level`) applied to every displayed map, never a per-map eyeballed level.
 - **In-cell maps: show the soft-masked map.** For sub-tomogram averages from cells, the unmasked box usually contains
@@ -144,7 +171,7 @@ resolved style. `check_cxc.py` reads the `# Style:` header line and only WARNs o
 
 ## Deliverable checklist
 - [ ] style block + `close session`; dust per displayed surface with size in the header; `step 1`
-- [ ] levels computed by a stated rule (same rule across a comparison); CNN or fallback named
+- [ ] levels from the CNN (asked to install it if missing); a fallback only if the user declined, stated as such; same rule across a comparison
 - [ ] local-resolution maps filled, nested, hidden; explicit palette stops + `key`; `recolor.cxc`
 - [ ] placement gated (det, orthonormality, correlation) if any map was moved or flipped; flip axis stated
 - [ ] `check_cxc.py` has no FAIL; header gives provenance, resolution, hand, levels

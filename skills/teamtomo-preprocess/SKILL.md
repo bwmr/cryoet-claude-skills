@@ -26,6 +26,7 @@ cryoet_have teamtomo || echo "NOT INSTALLED"
 cryoet_require TEAMTOMO_REPO TEAMTOMO_ENV
 cryoet_activate teamtomo && export TEAMTOMO_REPO      # helpers read TEAMTOMO_REPO
 S="${CLAUDE_SKILL_DIR}/scripts"
+python3 "$S/_tt.py" --check   # warns if the teamtomo-workflows checkout is not the validated commit (env/VALIDATED_REF)
 ```
 - **Not installed** (`cryoet_have teamtomo` fails, or - read from the config file - `TEAMTOMO_REPO` or
   `TEAMTOMO_ENV` is empty) and the user wants to RUN a workflow (xml_to_tomograms / tsa_to_tomograms): STOP before

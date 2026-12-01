@@ -7,8 +7,9 @@
 #                      uv caches DIR/uv_cache + DIR/uv_python). Put it on project/software storage, not a small $HOME.
 #   --repo-dir DIR     use/clone the checkout here (an existing checkout is reused, never modified)
 #   --env-dir DIR      venv location (must not exist)
-#   --ref COMMIT       check out this commit/tag after cloning (default: the default branch). The skill was
-#                      validated against commit caf1f46; plan_shards.py records the commit of every run.
+#   --ref COMMIT       check out this commit/tag after cloning. Default: the commit this skill was validated against
+#                      (env/VALIDATED_REF). '--ref default' = the repo's default branch (untested by the skill).
+#                      plan_shards.py records the commit of every run and warns when it is not the validated one.
 #   --torch-index URL  PyTorch wheel index, e.g. https://download.pytorch.org/whl/cu126 - pick the CUDA build your
 #                      driver supports (`nvidia-smi` shows "CUDA Version: X.Y" = the newest it supports).
 #                      Default: $TORCH_CUDA_INDEX from the cryoet-skills config, else empty = let pip choose (the
@@ -63,12 +64,17 @@ if [[ -n "$DEST" ]]; then
     export UV_CACHE_DIR="${UV_CACHE_DIR:-$DEST/uv_cache}" UV_PYTHON_INSTALL_DIR="${UV_PYTHON_INSTALL_DIR:-$DEST/uv_python}"
 fi
 
+VALIDATED=$(grep -m1 -vE '^\s*(#|$)' "$(dirname "$0")/VALIDATED_REF" 2>/dev/null || true)
+[[ -z "$REF" ]] && REF="$VALIDATED"
+[[ "$REF" == default ]] && REF=""
 if [[ -d "$REPO/.git" ]]; then
     echo "using existing checkout $REPO ($(git -C "$REPO" rev-parse --short HEAD))"
+    [[ -n "$VALIDATED" && "$(git -C "$REPO" rev-parse HEAD)" != "$VALIDATED" ]] && \
+        echo "WARNING: that checkout is not the validated commit ${VALIDATED:0:7} (env/VALIDATED_REF) - it is left as is"
 else
     mkdir -p "$(dirname "$REPO")"
     git clone "$URL" "$REPO"
-    [[ -n "$REF" ]] && git -C "$REPO" checkout "$REF"
+    if [[ -n "$REF" ]]; then git -C "$REPO" checkout -q "$REF" && echo "checked out $REF"; else echo "using the default branch (not the validated commit)"; fi
 fi
 [[ -f "$REPO/requirements.txt" ]] || { echo "ERROR: $REPO/requirements.txt missing - not a teamtomo-workflows checkout?" >&2; exit 1; }
 

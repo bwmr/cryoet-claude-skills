@@ -38,6 +38,29 @@ Read from `teamtomo_workflows/` at repo commit caf1f46. Re-check after upgrading
   rewrote the XMLs after the Warp tomogram was made, a low |corr| says nothing about teamtomo. Negative corr =
   opposite contrast convention (e.g. the Warp tomogram was made inverted).
 
+## Dependency chain and upgrades
+```
+teamtomo-preprocess (this skill)  --env/VALIDATED_REF-->  teamtomo-workflows @ <validated commit>
+teamtomo-workflows requirements.txt  --exact git commits-->  teamtomo/teamtomo packages (+ any fork pins)
+```
+- Nothing upstream reaches a user unpinned: teamtomo-workflows pins every TeamTomo package to an exact commit, and the
+  installer checks out the validated teamtomo-workflows commit by default (`--ref default` = its default branch,
+  untested). A merge into teamtomo/teamtomo main changes nothing until teamtomo-workflows' pins are bumped.
+- Keep pinned forks alive: if requirements.txt pins a fork commit, deleting that fork/branch breaks every new install.
+- `_tt.py --check` (setup check) and plan_shards.py WARN when the checkout is not the validated commit; manifest.json
+  records `repo_commit`, `validated_commit`, `is_validated_commit`.
+- Upgrade procedure (teamtomo-workflows first, then this skill):
+  1. teamtomo-workflows branch: bump the pins in requirements.txt (drop fork pins once upstream has the code - the
+     installer derives its override list from requirements.txt, nothing to change here), adapt the code.
+  2. Re-validate on a few series: xml_to_tomograms vs WarpTools ts_reconstruct (`compare_tomograms.py`; previously
+     0.995 / 0.999 / 0.999), one tsa_to_tomograms series, and one series with UseTilt=False tilts (with and without
+     `PLAIN_BATCH=1` - if upstream now handles UseTilt, the batch_usetilt.py wrapper can go).
+  3. Merge/tag teamtomo-workflows; then put the new commit on the first line of env/VALIDATED_REF, update the
+     "Read from ... at repo commit" line above, and bump the plugin version.
+- Pending upstream change to evaluate (teamtomo/teamtomo main after 898351d, 2026-11-30): from_warp_xml merged (#159)
+  and now applies Warp's local GridMovementX/Y by default and maps LevelAngleX/Y; it selects tilts by UseTilt;
+  torch-fourier-slice insertion made the exact adjoint of extraction (#200). All change reconstructions - re-validate.
+
 ## Install (env/install_env.sh)
 - `requirements.txt` pins the TeamTomo packages to a teamtomo/teamtomo commit, and two of them
   (`torch-tilt-series`, `torch-cubic-spline-grids`) to a fork until teamtomo/teamtomo#159 (`from_warp_xml`) is merged.

@@ -27,7 +27,7 @@ cryoet_submit gpu 1 01:00:00 "${CLAUDE_SKILL_DIR}/scripts/noise2map.sbatch" n2m/
 ## Same contour rule for every map
 `calc_level.py --match-volume ref.mrc other.mrc ...`: the CNN level on the reference map (or `--ref-level L` without the
 CNN) defines an enclosed volume; every other map gets the level enclosing the same volume on its own grid. With a known
-mass, `--mw KDA` gives every map the same volume directly. Per-map CNN levels are NOT one rule: two maps of the same
+mass, `--mw KDA` gives every map the same volume directly (a fallback only: the CNN is the default rule). Per-map CNN levels are NOT one rule: two maps of the same
 complex can get enclosed volumes ~15% apart. If you change one map's level later, change all of them by the same rule.
 
 ## Layout without `tile`
