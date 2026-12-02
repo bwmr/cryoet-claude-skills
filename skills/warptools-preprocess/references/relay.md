@@ -116,8 +116,11 @@ built into the CTF estimation job: with `AutoHand` = N (series used, 1-100) the 
 estimates the CTF with the correct hand in the same run; with `AutoHand` empty or 0 no check runs. So:
 1. Set `AutoHand` to min(10, series count) on the CTF job and tell the user it decides and applies the hand in one run.
 2. After the run read `get_job_stdout` for the "Average correlation: X" line and the flip message; show the number and
-   the verdict (positive = no flip, negative = flip), and record it in `decisions` with the job id. (This line comes from
-   WarpTools' `ts_ctf`; no CTF job exists in the example spaces yet, so confirm it appears on your first run.)
+   the verdict (positive = no flip, negative = flip), and record it in `decisions` with the job id. Seen on a real run:
+   `Checking defocus handedness for all tilt series... Average correlation: -0.978`, `...needs to be flipped...`,
+   `Flipping the defocus handedness...`, then `Now running CTF estimation ... with correct defocus handedness`. The job runs
+   `ts_ctf` TWICE (a first pass on the N series to decide, then the real fit), so budget about twice the CTF time; the
+   reconstruct job's XMLs then show `AreAnglesInverted: True` (`qc_summary.py` column `inv`).
 3. Relay has no way to force a flip or no-flip other than leaving `AutoHand` empty (no flip applied). If the user wants to
    override the verdict, a forced flip needs the direct backend (`submit_chain.sh --hand flip`); say so.
 4. The rest of section 6 of SKILL.md is unchanged: this tests the defocus gradient under the chosen import convention,
@@ -138,3 +141,26 @@ running the whole set blind.
 `{"name", "processing_dir": "<space root>/<ctf jobId>", "aligner", "jobs": {"import": id, "align": id, "ctf": id, "recon": id}}`
 and `tomograms.<arm>` = `{"dir": "<space root>/<recon jobId>/reconstruction", "angpix": ...}`. Downstream Relay stages connect
 by job id and port, not by directory: keep the ids.
+
+## 8. Failures seen on real runs (symptom -> cause -> what to do)
+
+- **Etomo `Finished: 0 processed, N failed`, stderr `tiltalign ... exited with status 134`**, and in the series' `align.log`
+  `free(): invalid next size (normal)`: IMOD 5.1.9's `tiltalign` corrupted its heap. Patch tracking itself (`xcorr_pt`)
+  had worked. It happened with `PatchSizeAngstroms` 500 at `AngPix` 11.328 and went away with 800 at 10 (the direct skill's
+  default); try a larger patch / different pixel size before blaming the data, then AreTomo.
+- **AreTomo job fails at once, stderr `WarpTools: command not found`**: the queue's `aretomo2` module block replaced PATH
+  (`export PATH=/path/to/AreTomo2` without `:$PATH`). The fix is in Relay's queue configuration, not here. Read the rendered
+  `<job dir>/submit.sh` to see what the queue actually generated; it is the quickest diagnosis of any "command not found".
+- **A failed job cannot be started again** ("Job cannot be started"), and `clear_job` needs Manage access. With EditRun:
+  change nothing on the failed job, `clone_job` it (copies parameters and input connection), `disconnect_jobs` the failed
+  job from its downstream job, `connect_jobs` the clone, `queue_job` the clone. A failed job's parameters can still be edited
+  before cloning.
+- **Series named differently from the positions you hold**: positions are matched by tomostar name, which is the MDOC file
+  name. If the coordinates carry a suffix the raw MDOC lacks (e.g. `_st`), copy the MDOC into your test directory under the
+  name the coordinates use and keep the frames as symlinks; ts_import finds the frames from the MDOC's `SubFramePath`.
+  Verify the frame lists are identical before trusting the mapping.
+- **Import Warp metadata "46 metadata files match no tilt series"**: harmless when the folder holds more series than your
+  subset; the line that matters is `Replaced metadata for N of N tilt series`, near the TOP of the log.
+- **QC works on Relay job directories**: `qc_summary.py <space root>/<job id> --cs <Cs>` on the CTF or Reconstruct job
+  (CTF resolution, defocus, hand `inv`, tomogram present) and `--compare <other aligner job dir>` to show two alignment arms
+  really differ. On an aligner job it shows the IMOD residual but no CTF (the CTF comes later).
