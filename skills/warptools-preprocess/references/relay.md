@@ -164,3 +164,13 @@ by job id and port, not by directory: keep the ids.
 - **QC works on Relay job directories**: `qc_summary.py <space root>/<job id> --cs <Cs>` on the CTF or Reconstruct job
   (CTF resolution, defocus, hand `inv`, tomogram present) and `--compare <other aligner job dir>` to show two alignment arms
   really differ. On an aligner job it shows the IMOD residual but no CTF (the CTF comes later).
+- **Extract (or reconstruct) fails with `FileNotFoundException: .../<space root>/<N>/<movie>.tiff`** after importing XMLs
+  from ANOTHER Relay project: those XMLs store every tilt's movie path relative to that project's job numbering
+  (`../<id of its Motion & CTF job>/<movie>.tiff`), and `<N>` is that old id resolved in YOUR space (often your tilt-series
+  import job, which holds no movies). Check with
+  `grep -o -m1 '[^"> ]*<one movie name>[^"< ]*' <imported xml>`: it must read `../<your Motion & CTF job id>/...`. Fix, without
+  touching any job directory: copy the XMLs for your series into a folder of your own, `sed 's#\.\./<old id>/#../<your id>/#g'`
+  each copy (only those relative paths carry the old number; same file size, still valid XML), point Import Warp metadata at
+  that folder, and re-run (clone the finished import and the failed extract; see the clone recipe above). Creating your jobs
+  in the same order as the original space (so the ids match) also avoids it. Imports from the SAME numbering (or from a
+  project whose Motion & CTF job id happens to equal yours) work unchanged.

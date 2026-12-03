@@ -74,8 +74,11 @@ and FAILS on the local queue; `queue_job` does not check.
    the example projects refined from Relay's, so it normally works, but check `particles_optimisation_set.star` names an
    existing particles file before queueing a refine.
 3. **Duplicates, before EVERY refinement** (cross-half pairs invalidate the FSC and cannot be fixed afterwards). Run
-   Deduplicate particles, then confirm with the read-only audit on its output:
-   `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/dedup_audit.py" --star <space root>/<dedup jobId>/particles.star --radius 20`
+   Deduplicate particles, then confirm with the read-only audit on its output (Deduplicate needs the `beam` tool on the Relay
+   host: check `command -v beam` first, untested here; if it is absent, audit and skip it). Always run the audit with
+   `$CRYOET_PYTHON` (it needs numpy), on a STAR that has optics, i.e. the Extract job's `particles.star` (the Import positions
+   output has none and cannot be audited):
+   `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/dedup_audit.py" --star <space root>/<extract or dedup jobId>/particles.star --radius 20`
    (expect 0 pairs). Relay's dedup has no same-half policy and keeps the best-scoring twin; after a refinement, re-audit the
    REFINED centres (`run_data.star`, add `--coords-angstrom` only for `fold_origins.py` output) because re-picks converge.
 4. **Reference and mask.** Own map: use the Initial reference output (K=1 connects to Refine 3D's Reference; K>1 needs a
