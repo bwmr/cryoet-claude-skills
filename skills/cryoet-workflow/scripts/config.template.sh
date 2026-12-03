@@ -7,7 +7,7 @@
 EXECUTION_BACKEND="direct"        # direct = the skills' own scripts + scheduler below | relay = jobs built and queued through the Relay MCP server
 RELAY_MCP_SERVER="relay"          # name the Relay MCP server is registered under in Claude Code (tools are mcp__<name>__*); only used when EXECUTION_BACKEND=relay
 RELAY_QUEUE_ID=""                 # Relay queue id (list_queues) for every job type that is a cluster job in Relay: all WarpTools/RELION/M steps, including CPU-only ones such as ts_import. Cluster-type jobs FAIL on the local queue. Not a secret; the access token never goes in this file
-RELAY_QUEUE_LIGHT_ID=""           # Relay queue id for the job types Relay runs in-process (frame-series data set import, deselect tilts, skip alignment, import Warp metadata, import particle positions, import map, import mask, particle/tomogram/class selections; NOT Create mask or Deduplicate, which are cluster-type); empty = Relay's local queue (-1). A skill may override either per job when the user asks
+RELAY_QUEUE_LIGHT_ID=""           # Relay queue id for the job types Relay runs in-process (frame-series data set import, deselect tilts, skip alignment, import Warp metadata, import particle positions, import map, import mask, particle/tomogram/class selections, Deduplicate particles (Relay); NOT Create mask or the older Beam-based Deduplicate particles, which are cluster-type); empty = Relay's local queue (-1). A skill may override either per job when the user asks
 
 ## --- Site / scheduler (EXECUTION_BACKEND=direct) ----------------------------
 SCHEDULER="slurm"               # slurm | none (run locally on a workstation)

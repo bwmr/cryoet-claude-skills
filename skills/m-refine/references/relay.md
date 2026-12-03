@@ -14,18 +14,17 @@ source (`Refund/Jobs/M/*`); items marked UNTESTED have not run on a real Relay j
   paths; MCore/EstimateWeights then change only that copy. The upstream job is never modified. So: no private XML copy,
   no snapshots, no lock, no clone-before-testing - a test or a swap is a BRANCH (a second job on the same upstream
   output). Revert = continue from the earlier job. Cost: each round duplicates the population on disk (XMLs, species
-  half-maps, `refinement_temp/`); budget a few GB per round and say so.
+  half-maps, `refinement_temp/`, which Estimate weights needs; current Relay no longer copies `tasks/` and `logs/`);
+  budget a few GB per round and say so.
 - **One M refinement job = one MCore invocation = one round.** The job chain is the round history; label jobs (alias)
   `it0`, `r1`, ... A re-run of a job wipes it and re-copies from upstream (a clean redo of that round only).
 - **No REST port, no device list.** Relay always passes `--port 0` (REST server off: no collisions) and no
   `--devicelist`; MCore uses every GPU the job can see. On a Managed queue Relay sets `CUDA_VISIBLE_DEVICES` to the
   reserved GPUs, so `NGpus` is the GPU count. `PerDevice` (default 1) = workers per GPU.
-- **Five refinement toggles do not survive a clone or a Relay restart**: `RefineVolumeWarp`, `RefineTiltMovies`,
-  `RefineDoming`, `CtfZernike2`, `CtfZernike4` are settable but not saved (a Relay bug; their grids and every other
-  field are saved). After `clone_job`, set them again; read every M refinement back with `get_job` right before
-  `queue_job`, and queue it without a Relay restart in between. Record each round's intended toggles in the project
-  record, because a finished job may later display them as false. (Fixed upstream once Relay's `Refine.cs` gives them
-  `[RelayProperty]`; re-check with a clone + `get_job` after a Relay update and drop this rule when they survive.)
+- **Read every M refinement back with `get_job` right before `queue_job`**, including after `clone_job`. Relay builds
+  before 2026-12-03 did not save `RefineVolumeWarp`, `RefineTiltMovies`, `RefineDoming`, `CtfZernike2`, `CtfZernike4`
+  (lost on clone/restart, grids kept); on such a build set them again after every clone. Record each round's toggles
+  and grids in the project record either way.
 - **No Cs reset.** Create data source copies the tilt-series XMLs verbatim. For XMLs that an earlier M run refined,
   make the reset copy first (step 1).
 - **Species from RELION only.** Create species always uses `--particles_relion`; `--particles_m` (keeping M's pose
@@ -43,7 +42,7 @@ source (`Refund/Jobs/M/*`); items marked UNTESTED have not run on a real Relay j
 | data source | Create data source | `MTools create_source` | heavy (CPU) | in `Population` + `TiltSeries` (ONE tilt-series job: the one the RELION particles were extracted from); `DataSourceName`. Chain one per tilt-series job; MTools refuses a series already in the population |
 | species | Create species | `MTools create_species` | heavy (1 GPU) | in `Population`, `Map` = Refine 3D `Reference` (unfil half-maps), `Mask` = Import mask of the BINARY mask, `Particles` = Refine 3D `Particles` (`run_data.star`); `SpeciesName` (new), `DiameterAngst` (int), `Symmetry`, `AngPixResample`, `Lowpass`, `UseDenoiser` (true), `TemporalSamples` (Relay default 2: set 1 or 3 deliberately), `IgnoreUnmatched` false |
 | round | M refinement | `MCore` | heavy (GPU) | in/out `Population`; fields below |
-| weights | Estimate weights | `EstimateWeights` | heavy (1 GPU) | directly after an M refinement (it reads that job's `refinement_temp/<source>/*_fsc.mrc`); `EstimationMode` Regular (`ResolveTilts` = `--resolve_frames`, `ResolveItems` = `--resolve_items`, at least one true) / Spatial / Reset |
+| weights | Estimate weights | `EstimateWeights` | heavy (1 GPU) | directly after an M refinement (it reads that job's `refinement_temp/<source>/*_fsc.mrc`); `EstimationMode` Regular (`ResolveTilts` = `--resolve_frames`, `ResolveItems` = `--resolve_items`, at least one true: Relay refuses neither) / Spatial / Reset. `--source` names one source, but EstimateWeights fits every source in the population |
 | species edit | Modify species | in-process | light | `SpeciesId`; symmetry, header pixel size (no resampling), diameter, denoiser; optional `Mask` input replaces the species mask |
 | back to RELION | Get tilt series | in-process | light | in `Population` + the original `TiltSeries`; `DataSourceId` -> a tilt-series set with M's refined XMLs for relion-refine's Extract |
 | species out | Get species | in-process | light | `SpeciesId` -> `Map` (filtered average + halves) and `Particles` (A, first temporal sample) |

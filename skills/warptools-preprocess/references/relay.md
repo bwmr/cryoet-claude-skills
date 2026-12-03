@@ -11,8 +11,8 @@ be verified it is marked OPEN. Never improvise around an OPEN item: ask, or use 
 1. `list_projects` and `list_queues` must both succeed (a registered server is not necessarily reachable). If they
    fail, stop and send the user to the director's "Install the Relay MCP server".
 2. Queues come from the config. `RELAY_QUEUE_ID` = every cluster-type job; `RELAY_QUEUE_LIGHT_ID` (empty = local, -1) =
-   in-process jobs. Relay does NOT check this: `queue_job` on a cluster-type job without a cluster `queueId` goes to the
-   local queue and fails ("does not support local execution"). Table in section 2.
+   in-process jobs. Current Relay refuses a mismatch at `queue_job` (older builds accepted it and the job failed at start,
+   after which it could only be cloned). Table in section 2.
 3. Never touch jobs you did not create in this run: a space may hold other people's or earlier running jobs. Check
    `list_jobs` for `Running`/`Waiting` before anything that could affect them, and never delete, clear or re-queue a job
    you did not create.

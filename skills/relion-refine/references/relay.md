@@ -14,7 +14,7 @@ tomography (particle series, `--ios`) only.
 |---|---|---|---|---|
 | positions | Import particle positions | copies a STAR | light | `PixelSize` = the coordinate unit of the file (the direct skill's `--coords_angpix`); out `Particles` (no optimisation set) |
 | export | Extract particles (Tilt-series.Extraction) | `ts_export_particles` | heavy (GPU) | `OutputType=Tiltseries`, `StackFormat=Relion` (premultiplied; `Beam` = unpremultiplied for tomoDRGN); in `TiltSeries` (exactly ONE upstream job) + `Positions` (one job: Import positions, or a Refine 3D `Particles` output, step 10); out `Particles` with `particles.star`, `particles_tomograms.star`, `particles_optimisation_set.star`. Particles whose tomogram is not in that tilt-series set are dropped without a warning |
-| duplicates | Deduplicate particles | `beam deduplicate` | heavy | `Distance` 20 A, `Removal` Worse\|Both, `Score` Auto; accepts several `Particles` inputs and merges; needs the `beam` tool on the Relay host |
+| duplicates | Deduplicate particles (Relay) | in-process, 3D after re-centring on refined shifts, per tomogram | light | `Distance` 20 A, `Removal` Worse\|Both, `Score` Auto (first of bmSignalScale, rlnLogLikeliContribution, rlnMaxValueProbDistribution, ...), `CoordinatePixelSize` empty (taken from the set); several `Particles` inputs merge; report in `deduplication.json`. NOT the older "Deduplicate particles" (RELION/Beam wrapper, heavy): it mishandles Warp pixel coordinates |
 | reference | Initial reference | `relion_refine --grad --denovo_3dref` | heavy (GPU) | de novo from particles, not from a map; `NClasses` K, `NIterations` 100, `TauFudge` 4 |
 | reference (given) | Import map | copies one map | light | one map only (average); marked not-absolute-scale |
 | mask | Create mask / Import mask | `relion_mask_create` / copy | heavy (CPU) / light | `BinarizationThreshold`, `ExtendMaskBy`, `SoftEdgeWidth` |
@@ -23,7 +23,7 @@ tomography (particle series, `--ios`) only.
 | selection | Particle selection, 3D class selection | none | light | UI-driven only: their filters and chosen classes are not settable through MCP. Ask the user to do them in Relay |
 
 Which type may use which queue is in the warptools reference (section 0 and 2): every row marked heavy is a cluster job
-and FAILS on the local queue; `queue_job` does not check.
+and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`).
 
 ## 2. What differs from running relion_refine_mpi yourself
 
@@ -55,7 +55,7 @@ and FAILS on the local queue; `queue_job` does not check.
 - **Resources:** `NProcesses` (MPI ranks; odd, >= 3: GPUs + 1), `NThreads` (per rank), `MemoryPerWorker` GB with total
   `(NProcesses - 1) * MemoryPerWorker`. Leave `UseWorkerPool` off (it replaces MPI with `relion_refine_pool` on an external
   scheduler; the user asks for that explicitly).
-- **Offset units are export PIXELS**, although Relay's form says Angstrom (verified: `OffsetRange` 5, `OffsetSampling` 1 ->
+- **Offset units are export PIXELS** (current Relay labels them px; older builds said Angstrom. Verified: `OffsetRange` 5, `OffsetSampling` 1 ->
   `--offset_range 5 --offset_step 2`, and RELION's `run_sampling.star` stored `_rlnOffsetRangeOriginal` = 5 x and
   `_rlnOffsetStepOriginal` = 2 x the export pixel size in A). Same values as the direct skill; they scale with the pixel size.
 - **Never in `AdditionalArguments`:** `--maxsig`, `--delete_intermediate`, `--preread_images` together with a scratch path,
@@ -75,12 +75,13 @@ and FAILS on the local queue; `queue_job` does not check.
    the example projects refined from Relay's, so it normally works, but check `particles_optimisation_set.star` names an
    existing particles file before queueing a refine.
 3. **Duplicates, before EVERY refinement** (cross-half pairs invalidate the FSC and cannot be fixed afterwards). Run
-   Deduplicate particles, then confirm with the read-only audit on its output (Deduplicate needs the `beam` tool on the Relay
-   host: check `command -v beam` first, untested here; if it is absent, audit and skip it). Always run the audit with
+   Deduplicate particles (Relay) on the light queue (one job may take every Extract output that will be refined
+   together), then confirm with the read-only audit on its output. Always run the audit with
    `$CRYOET_PYTHON` (it needs numpy), on a STAR that has optics, i.e. the Extract job's `particles.star` (the Import positions
    output has none and cannot be audited):
    `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/dedup_audit.py" --star <space root>/<extract or dedup jobId>/particles.star --radius 20`
-   (expect 0 pairs). Relay's dedup has no same-half policy and keeps the best-scoring twin; after a refinement, re-audit the
+   (expect 0 pairs; its `deduplication.json` gives kept/removed counts and the nearest-neighbour histogram). Relay's dedup
+   has no same-half policy and keeps the best-scoring twin; after a refinement, re-audit the
    REFINED centres (`run_data.star`, add `--coords-angstrom` only for `fold_origins.py` output) because re-picks converge.
 4. **Reference and mask.** Own map: use the Initial reference output (K=1 connects to Refine 3D's Reference; K>1 needs a
    class selection, which is UI-only) or a previous refinement's `Reference`. External or flipped map: build it on the export
@@ -132,14 +133,18 @@ and FAILS on the local queue; `queue_job` does not check.
      counts in each new `particles.star` against `run_data.star` (a few edge losses are normal) and re-run the duplicate
      audit on the new STARs.
    - Reference: the refine's `run_class001.mrc` through `prep_reference.py --ref ... --angpix <new> --box <new> --lowpass
-     25` (outside job dirs), then Import map; mask: the same mask through `prep_reference.py --mask` (compare the reported
+     40` (outside job dirs), then Import map; mask: the same mask through `prep_reference.py --mask` (compare the reported
      volume with the old mask's), Import mask.
-   - Clone the Refine 3D, rewire `Particles` (both new extracts), `Reference`, `Mask`; set `InitialLowPass` 25 (the map came
-     from these particles); everything else unchanged (offsets are pixels, so they scale). Clone Post-processing, wire it to
+   - Clone the Refine 3D, rewire `Particles` (both new extracts), `Reference`, `Mask`; set `InitialLowPass` to at least
+     `HalfmapJoinResolution` (40): the map came from BOTH halves of these particles, so a finer start shares that band
+     between the halves; everything else unchanged (offsets are pixels, so they scale). Clone Post-processing, wire it to
      the new refine and mask, `CalibratedPixelSize` = the new pixel size. Read back every job before queueing.
    - Reading the result: with the same physical box the Fourier shells fall at the same resolutions, so an identical
      number after re-export (same shell, now well inside Nyquist) means the earlier value was already the real limit,
-     not that the re-export failed. Report it as "now measured", not as a gain.
+     not that the re-export failed. Report it as "now measured", not as a gain. Check it: the curves should agree shell by
+     shell up to the old Nyquist, and the new one must keep some correlation beyond it (zero beyond it = the images were
+     upsampled, i.e. the source averages were binned); poses that moved < ~1 deg median mean the refine only reproduced
+     the previous one (expected with `--sigma_ang` and refined priors).
 
 **Report** as in SKILL.md: particles in, particles in `run_data.star`, iterations, masked resolution, fscrand_hi, mask
 (file + volume), duplicates removed, with raw counts.
