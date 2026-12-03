@@ -13,12 +13,12 @@ tomography (particle series, `--ios`) only.
 | step | Relay job (typeName) | runs | queue | notes |
 |---|---|---|---|---|
 | positions | Import particle positions | copies a STAR | light | `PixelSize` = the coordinate unit of the file (the direct skill's `--coords_angpix`); out `Particles` (no optimisation set) |
-| export | Extract particles (Tilt-series.Extraction) | `ts_export_particles` | heavy (GPU) | `OutputType=Tiltseries`, `StackFormat=Relion` (premultiplied; `Beam` = unpremultiplied for tomoDRGN); in `TiltSeries` + `Positions`; out `Particles` with `particles.star`, `particles_tomograms.star`, `particles_optimisation_set.star` |
+| export | Extract particles (Tilt-series.Extraction) | `ts_export_particles` | heavy (GPU) | `OutputType=Tiltseries`, `StackFormat=Relion` (premultiplied; `Beam` = unpremultiplied for tomoDRGN); in `TiltSeries` (exactly ONE upstream job) + `Positions` (one job: Import positions, or a Refine 3D `Particles` output, step 10); out `Particles` with `particles.star`, `particles_tomograms.star`, `particles_optimisation_set.star`. Particles whose tomogram is not in that tilt-series set are dropped without a warning |
 | duplicates | Deduplicate particles | `beam deduplicate` | heavy | `Distance` 20 A, `Removal` Worse\|Both, `Score` Auto; accepts several `Particles` inputs and merges; needs the `beam` tool on the Relay host |
 | reference | Initial reference | `relion_refine --grad --denovo_3dref` | heavy (GPU) | de novo from particles, not from a map; `NClasses` K, `NIterations` 100, `TauFudge` 4 |
 | reference (given) | Import map | copies one map | light | one map only (average); marked not-absolute-scale |
 | mask | Create mask / Import mask | `relion_mask_create` / copy | heavy (CPU) / light | `BinarizationThreshold`, `ExtendMaskBy`, `SoftEdgeWidth` |
-| refine | 3D refinement | `mpirun -n NProcesses relion_refine_mpi` | heavy (GPU) | in `Particles`, `Reference` (MapList), `Mask` (optional); out `Particles`, `Reference`, `Mask` |
+| refine | 3D refinement | `mpirun -n NProcesses relion_refine_mpi` | heavy (GPU) | in `Particles` (several jobs allowed: Relay merges them into `<job>/inputs/Particles/`; verified with two Extract jobs, every particle kept), `Reference` (MapList), `Mask` (optional); out `Particles` (`run_data.star`), `Reference` (half-maps + average), `Mask` (pass-through) |
 | measure | Post-processing | `relion_postprocess` | heavy (CPU) | in `Map` (needs half-maps) and `Mask`; out `MapUnmasked`, `MapMasked` |
 | selection | Particle selection, 3D class selection | none | light | UI-driven only: their filters and chosen classes are not settable through MCP. Ask the user to do them in Relay |
 
@@ -44,9 +44,10 @@ and FAILS on the local queue; `queue_job` does not check.
   cannot diagnose "without `--firstiter_cc`": an imported reference always runs with it (so iteration 1 always looks
   perfect; judge a foreign reference by the hand test below, not by iteration 1). Set `InitialLowPass` 60 for an external
   reference, 40 for your own.
-- **Grid mismatch.** `AutoResizeReference` (default true) emits `--trust_ref_size`; what RELION does with it is OPEN. Put
-  reference and mask on the exact export grid yourself (`prep_reference.py`, below) and set `AutoResizeReference` false so
-  a mismatch fails loudly instead of being silently interpreted.
+- **Grid mismatch.** `AutoResizeReference` (default true) emits `--trust_ref_size`, which (Relay's field help) makes RELION
+  re-scale and re-box a reference/mask whose pixel or box size differs instead of dying. Put reference and mask on the
+  exact export grid yourself (`prep_reference.py`, below) and set `AutoResizeReference` false so a mismatch fails loudly
+  instead of being silently resampled.
 - **Mask:** connecting one adds `--solvent_mask` AND `--solvent_correct_fsc`. Always connect a mask for the final refine.
 - **No `--preread_images` option, no GPU ids.** `UseScratch` (a path) becomes `--scratch_dir`. `--gpu` is bare: RELION
   uses every GPU the job can see; `NGpus` is only the queue request. Preread goes in `AdditionalArguments`
@@ -54,9 +55,9 @@ and FAILS on the local queue; `queue_job` does not check.
 - **Resources:** `NProcesses` (MPI ranks; odd, >= 3: GPUs + 1), `NThreads` (per rank), `MemoryPerWorker` GB with total
   `(NProcesses - 1) * MemoryPerWorker`. Leave `UseWorkerPool` off (it replaces MPI with `relion_refine_pool` on an external
   scheduler; the user asks for that explicitly).
-- **Offset units: OPEN.** `OffsetRange`/`OffsetSampling` say Angstrom in Relay; the direct skill says export pixels. Read
-  the "Offset search range= ... Angstroms" line in the first iteration's log against the values entered and ask before
-  relying on either.
+- **Offset units are export PIXELS**, although Relay's form says Angstrom (verified: `OffsetRange` 5, `OffsetSampling` 1 ->
+  `--offset_range 5 --offset_step 2`, and RELION's `run_sampling.star` stored `_rlnOffsetRangeOriginal` = 5 x and
+  `_rlnOffsetStepOriginal` = 2 x the export pixel size in A). Same values as the direct skill; they scale with the pixel size.
 - **Never in `AdditionalArguments`:** `--maxsig`, `--delete_intermediate`, `--preread_images` together with a scratch path,
   `--denovo_3dref` (use the Initial reference job).
 
@@ -106,18 +107,36 @@ and FAILS on the local queue; `queue_job` does not check.
 8. **Monitor.** `get_job_log` with `iteration` (the RELION lines for that iteration: resolution, accuracy, sampling) and
    `get_job_stdout`. For the verdicts of the direct skill run, read-only, on the job directory
    `<space root>/<jobId>`: `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/refine_status.py" --jobdir <dir> [--input-n N]`
-   (it reads Relay's layout and its `SUCCESS` marker; Relay keeps only the newest iteration files, so the table is short).
-   Relay status `Finished` plus the `SUCCESS` file decides success, not an exit code. A crash or stall means a full re-run:
-   say so before cancelling anything (abort only your own job).
+   (it reads Relay's layout and its `SUCCESS` marker; every `run_itNNN_*` file is kept). Relay status `Finished` plus the
+   `SUCCESS` file decides success, not an exit code. A crash or stall means a full re-run: say so before cancelling
+   anything (abort only your own job). File names on disk: RELION's stdout/stderr are `<job dir>/std.out` / `std.err`
+   (not `stdout`), the rendered script is `submit.sh`, and Relay's own files (`log_itNNNN.txt`, `error.txt`,
+   `staging.txt`, plots) are in `<job dir>/.relay/`. A shell watcher for a long refine waits on `SUCCESS` and on the
+   `relion_refine_mpi ... --pipeline_control <jobId>` process disappearing (crash); `get_job_stdout` reads `std.out`.
 9. **Measure.** Create Post-processing: `Map` <- the refine's `Reference` port (it needs the half-maps), `Mask`, and
    `CalibratedPixelSize` = the true export pixel size from the optics table (not the half-map header, which RELION rounds;
    -1 would use the header). `EstimateBfactor` or `ManualBfactor`, `DetectorMtf` if known. Then
    `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/fsc_report.py" <space root>/<postprocess jobId>/postprocess.star`:
    FSC 0.143 and `fscrand_hi` (<= 0.05 or the mask is too tight). A resolution equal to 2 x the pixel size is the Nyquist
-   limit, not a measurement: re-export at a finer pixel size. Local resolution is not available in Relay: use the direct
+   limit, not a measurement: re-export at a finer pixel size (step 10). Local resolution is not available in Relay: use the direct
    backend's `postprocess.sbatch LOCRES=1`. Another program's half-maps (M) cannot be imported into Relay (Import map takes
    one map): measure them with `postprocess.sbatch HALF1 HALF2 ANGPIX OUTDIR` locally, with `OUTDIR` outside every Relay job
    directory.
+10. **Re-export finer from the refined centres** (Nyquist-limited result, or a new box). Check first that the tilt-series
+   averages exist at or below the new pixel size (Frame-series `BinFactor`; the MRC header of one average in the
+   Motion & CTF job's `average/`). Keep the physical box (new box = old box x old px / new px, rounded to an even size).
+   - Clone each Extract job that fed the refine (one per tilt-series job: `TiltSeries` takes one), `disconnect_jobs` its
+     `Positions`, connect the refine's `Particles` there, set `OutputPixelSize` / `OutputBoxSize`. Verified on real jobs:
+     WarpTools folds the refined `rlnOrigin*Angst` into the coordinates exactly once, carries the angles and
+     `rlnRandomSubset` (the half split continues), and drops the other tilt-series sets' particles. Check the per-tomogram
+     counts in each new `particles.star` against `run_data.star` (a few edge losses are normal) and re-run the duplicate
+     audit on the new STARs.
+   - Reference: the refine's `run_class001.mrc` through `prep_reference.py --ref ... --angpix <new> --box <new> --lowpass
+     25` (outside job dirs), then Import map; mask: the same mask through `prep_reference.py --mask` (compare the reported
+     volume with the old mask's), Import mask.
+   - Clone the Refine 3D, rewire `Particles` (both new extracts), `Reference`, `Mask`; set `InitialLowPass` 25 (the map came
+     from these particles); everything else unchanged (offsets are pixels, so they scale). Clone Post-processing, wire it to
+     the new refine and mask, `CalibratedPixelSize` = the new pixel size. Read back every job before queueing.
 
 **Report** as in SKILL.md: particles in, particles in `run_data.star`, iterations, masked resolution, fscrand_hi, mask
 (file + volume), duplicates removed, with raw counts.
