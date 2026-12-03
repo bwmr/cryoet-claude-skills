@@ -137,6 +137,9 @@ and FAILS on the local queue; `queue_job` does not check.
    - Clone the Refine 3D, rewire `Particles` (both new extracts), `Reference`, `Mask`; set `InitialLowPass` 25 (the map came
      from these particles); everything else unchanged (offsets are pixels, so they scale). Clone Post-processing, wire it to
      the new refine and mask, `CalibratedPixelSize` = the new pixel size. Read back every job before queueing.
+   - Reading the result: with the same physical box the Fourier shells fall at the same resolutions, so an identical
+     number after re-export (same shell, now well inside Nyquist) means the earlier value was already the real limit,
+     not that the re-export failed. Report it as "now measured", not as a gain.
 
 **Report** as in SKILL.md: particles in, particles in `run_data.star`, iterations, masked resolution, fscrand_hi, mask
 (file + volume), duplicates removed, with raw counts.
