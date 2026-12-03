@@ -1,6 +1,6 @@
 ---
 name: m-refine
-description: Run M (MTools / MCore / EstimateWeights, Warp 2.0) multi-particle refinement of cryo-ET particles on a Slurm cluster or a workstation, seeded from a RELION refinement - isolated population creation from a Cs-reset copy of the tilt-series XMLs, MCore --iter 0 baseline, round-by-round refinement following the M paper schedule (stage angles, image warp, volume warp, poses, CTF, tilt movies, magnification, Zernike), optional per-tilt / per-series weight estimation, per-round snapshots, the box-128 no-op guard, an audit of which XML terms moved, re-measurement on the fixed RELION mask and the cross-FSC overfitting guard, plus species swaps and particle-set tests in clones. Use this whenever the user mentions M, MCore, MTools, EstimateWeights, a population or species, multi-particle refinement, image warp, refining tilt-series geometry/CTF with particles, or wants to push a RELION map further with M - even if they just say "run M on this".
+description: Run M (MTools / MCore / EstimateWeights, Warp 2.0) multi-particle refinement of cryo-ET particles on a Slurm cluster or a workstation, directly or through the Relay MCP server (EXECUTION_BACKEND=relay), seeded from a RELION refinement - isolated population creation from a Cs-reset copy of the tilt-series XMLs, MCore --iter 0 baseline, round-by-round refinement following the M paper schedule (stage angles, image warp, volume warp, poses, CTF, tilt movies, magnification, Zernike), optional per-tilt / per-series weight estimation, per-round snapshots, the box-128 no-op guard, an audit of which XML terms moved, re-measurement on the fixed RELION mask and the cross-FSC overfitting guard, plus species swaps and particle-set tests in clones. Use this whenever the user mentions M, MCore, MTools, EstimateWeights, a population or species, multi-particle refinement, image warp, refining tilt-series geometry/CTF with particles, or wants to push a RELION map further with M - even if they just say "run M on this".
 ---
 
 # M refinement (MTools / MCore / EstimateWeights)
@@ -11,6 +11,21 @@ population, measures an iter-0 baseline, then runs one MCore invocation per roun
 XML terms moved, and re-measured on the fixed RELION mask with a cross-FSC overfitting guard. It reads RELION output
 (relion-refine) and Warp tilt-series XMLs (warptools-preprocess); its refined XMLs and species go back to relion-refine
 or tomodrgn-run.
+
+## Backend (decide first)
+
+```bash
+source "${CLAUDE_SKILL_DIR}/scripts/_lib/cryoet_config.sh" || exit   # no config -> run the cryoet-workflow setup first
+cryoet_backend        # prints direct | relay
+```
+- `direct`: follow this file as written.
+- `relay`: the population, species and rounds are Relay jobs built and queued through the Relay MCP server. Follow
+  `references/relay.md` INSTEAD of "Setup check", the scripts of steps 3-8 and "Monitoring"; keep the questions,
+  "General rules" and `references/recipe.md`. Relay isolates every round by copying (branches replace clones and
+  snapshots), cannot build a species from M's own particle table and cannot import half-maps: `relay.md` says what to
+  do instead and when to offer the direct backend.
+- One run uses one backend. The read-only helpers (`m_status.py` without `--save-round`, `xml_diff.py`,
+  `measure_halfmaps.py`, `check_transfer.py`, `make_binary_mask.py`) work on both, writing only outside job directories.
 
 ## Setup check
 
@@ -190,5 +205,6 @@ Monitoring: show the env file and the submit line, submit, record job ids; poll 
 - `references/lessons.md` - the detailed lessons behind the rules above (mask convention, transfer cost, overfitting,
   resize trap, logs, weight threshold).
 - `references/worked-example-empiar10499.md` - the public EMPIAR-10499 ribosome run (schedule, outcome, caveats).
+- `references/relay.md` - the same stage through the Relay MCP server (EXECUTION_BACKEND=relay).
 - `scripts/` - `create_population.sbatch`, `mcore_round.sbatch`, `xml_diff.py`, `check_transfer.py`, `m_status.py`,
   `measure_halfmaps.py`, `make_binary_mask.py`; `_lib/reset_ctf_cs.py` (shared).

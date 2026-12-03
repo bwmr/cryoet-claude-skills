@@ -1,0 +1,117 @@
+# m-refine through Relay (EXECUTION_BACKEND=relay)
+
+Use this file INSTEAD of SKILL.md "Setup check", procedure steps 3-8 as scripts (`create_population.sbatch`,
+`mcore_round.sbatch`, env files, `cryoet_submit`) and "Monitoring". Keep the questions to ask, "General rules" and
+`references/recipe.md`: they describe M, not the launcher. Relay's MCP tools are `mcp__<RELAY_MCP_SERVER>__*`; the loop
+mechanics (create -> configure -> connect -> read back -> confirm -> queue, no polling, queue by job type, never touch
+jobs you did not create) are warptools-preprocess `references/relay.md` sections 0-3. Facts below were read in Relay's
+source (`Refund/Jobs/M/*`); items marked UNTESTED have not run on a real Relay job yet.
+
+## 0. What Relay changes about M (read first)
+
+- **Isolation is built in.** Every job that takes a `Population` (Create data source, Create species, M refinement,
+  Estimate weights, Modify species) deep-copies the upstream job directory into its own and rewrites the `.population`
+  paths; MCore/EstimateWeights then change only that copy. The upstream job is never modified. So: no private XML copy,
+  no snapshots, no lock, no clone-before-testing - a test or a swap is a BRANCH (a second job on the same upstream
+  output). Revert = continue from the earlier job. Cost: each round duplicates the population on disk (XMLs, species
+  half-maps, `refinement_temp/`); budget a few GB per round and say so.
+- **One M refinement job = one MCore invocation = one round.** The job chain is the round history; label jobs (alias)
+  `it0`, `r1`, ... A re-run of a job wipes it and re-copies from upstream (a clean redo of that round only).
+- **No REST port, no device list.** Relay always passes `--port 0` (REST server off: no collisions) and no
+  `--devicelist`; MCore uses every GPU the job can see. On a Managed queue Relay sets `CUDA_VISIBLE_DEVICES` to the
+  reserved GPUs, so `NGpus` is the GPU count. `PerDevice` (default 1) = workers per GPU.
+- **Five refinement toggles do not survive a clone or a Relay restart**: `RefineVolumeWarp`, `RefineTiltMovies`,
+  `RefineDoming`, `CtfZernike2`, `CtfZernike4` are settable but not saved (a Relay bug; their grids and every other
+  field are saved). After `clone_job`, set them again; read every M refinement back with `get_job` right before
+  `queue_job`, and queue it without a Relay restart in between. Record each round's intended toggles in the project
+  record, because a finished job may later display them as false. (Fixed upstream once Relay's `Refine.cs` gives them
+  `[RelayProperty]`; re-check with a clone + `get_job` after a Relay update and drop this rule when they survive.)
+- **No Cs reset.** Create data source copies the tilt-series XMLs verbatim. For XMLs that an earlier M run refined,
+  make the reset copy first (step 1).
+- **Species from RELION only.** Create species always uses `--particles_relion`; `--particles_m` (keeping M's pose
+  trajectories for a new species) is not available. Get species exports M's table with the FIRST temporal sample only.
+  A new pixel size or particle set from an M population therefore loses the trajectories in Relay: say so, and offer
+  the direct backend for that swap.
+- **Half-maps cannot come back into Relay** (Import map takes one map): measure M's half-maps with the read-only
+  helpers (section 3) and the relion-refine direct `postprocess.sbatch`, never with a Relay Post-processing job.
+
+## 1. The chain
+
+| step | Relay job (typeName) | runs | queue | key fields / ports |
+|---|---|---|---|---|
+| population | Create population | in-process, writes an empty `.population` | light | `PopulationName`; no inputs |
+| data source | Create data source | `MTools create_source` | heavy (CPU) | in `Population` + `TiltSeries` (ONE tilt-series job: the one the RELION particles were extracted from); `DataSourceName`. Chain one per tilt-series job; MTools refuses a series already in the population |
+| species | Create species | `MTools create_species` | heavy (1 GPU) | in `Population`, `Map` = Refine 3D `Reference` (unfil half-maps), `Mask` = Import mask of the BINARY mask, `Particles` = Refine 3D `Particles` (`run_data.star`); `SpeciesName` (new), `DiameterAngst` (int), `Symmetry`, `AngPixResample`, `Lowpass`, `UseDenoiser` (true), `TemporalSamples` (Relay default 2: set 1 or 3 deliberately), `IgnoreUnmatched` false |
+| round | M refinement | `MCore` | heavy (GPU) | in/out `Population`; fields below |
+| weights | Estimate weights | `EstimateWeights` | heavy (1 GPU) | directly after an M refinement (it reads that job's `refinement_temp/<source>/*_fsc.mrc`); `EstimationMode` Regular (`ResolveTilts` = `--resolve_frames`, `ResolveItems` = `--resolve_items`, at least one true) / Spatial / Reset |
+| species edit | Modify species | in-process | light | `SpeciesId`; symmetry, header pixel size (no resampling), diameter, denoiser; optional `Mask` input replaces the species mask |
+| back to RELION | Get tilt series | in-process | light | in `Population` + the original `TiltSeries`; `DataSourceId` -> a tilt-series set with M's refined XMLs for relion-refine's Extract |
+| species out | Get species | in-process | light | `SpeciesId` -> `Map` (filtered average + halves) and `Particles` (A, first temporal sample) |
+
+M refinement fields -> MCore flags (Relay names on the left; same meaning as recipe.md):
+`Iterations` `--iter` (0 = reconstruct only; recipe default 3) - `FirstIterationFraction` - `NParticles`
+`--min_particles` (Relay default 1: set the recipe's value) - `WeightThreshold` - `RefineImageWarp` + `RefineImageWarpGrid`
+`[W,H]` -> `--refine_imagewarp WxH` - `RefineStageAngles` - `RefineVolumeWarp` + `RefineVolumeWarpGrid` `[X,Y,Z,T]` -
+`RefinePoses` `--refine_particles` - `RefineTiltMovies` - `RefineMag` - `CtfDefocus` (+ `CtfDefocusExhaustive`) -
+`CtfMinResolution` (8) - `CtfZernike3`/`5`/`2`/`4` - `CtfCs` (avoid, recipe.md) - `NGpus`, `PerDevice`, `MemoryPerWorker`
+(GB per worker), `CTFBatch`, `UseHostMemory`. Leave `UseWorkerPool` off unless the user asks. Grids are JSON lists.
+
+## 2. Procedure
+
+1. **Seed.** From the relion-refine record: the Refine 3D job (its `Particles` and `Reference` ports), the soft mask, the
+   Post-processing job's `postprocess.mrc`, the tilt-series job(s) its Extract jobs used, the export pixel size. Read-only
+   check for a previous M run in those XMLs:
+   `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/_lib/reset_ctf_cs.py" <tilt-series job dir> --out_dir <scratch> --dry_run`
+   (Import Warp metadata keeps its XMLs in the job directory; for other tilt-series jobs find the `*.xml` folder first). If it reports a fitted Cs / odd Zernikes, write the reset copy to a
+   folder OUTSIDE every Relay job directory (without `--dry_run`), bring it in with Import Warp metadata (warptools
+   `relay.md`), and use that tilt-series output below. Never edit XMLs inside a job directory.
+2. **Binary mask** (outside job dirs), then Import mask with `PixelSize` = the export pixel size:
+   `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/make_binary_mask.py" --map <postprocess job dir>/postprocess.mrc --soft-mask <soft mask> --mw-kda <MW> --out <dir>/mask_binary.mrc`.
+3. **Population + iter 0.** Create population -> Create data source (one per tilt-series job, chained) -> Create
+   species -> M refinement with `Iterations` 0, alias `it0`. Before queueing the species, check the particle count per
+   tilt series (`run_data.star`) against `M_MIN_PTCL_PER_TS` and recommend a schedule (recipe.md "Choosing a schedule").
+   After it0: section 3 checks (transfer, iter-0 measurement). A large gap to the RELION number is a transfer problem:
+   stop and look.
+4. **Rounds.** Each round = a new M refinement whose `Population` input is the previous round's output (clone the
+   previous round job, then `disconnect_jobs` its input and connect the previous round's `Population` output; or create
+   it fresh). Set the cumulative toggles of recipe.md, repeat the SAME grid sizes every round, re-set the five unsaved
+   toggles, read back, confirm, queue on the heavy queue. Before queueing, run the box-128 check (section 3) on the
+   upstream job. After each round: section 3 audit + measurement; continue / add a term / stop exactly as in SKILL.md.
+5. **Weights (optional, late).** Estimate weights on the last round's output, then an M refinement on its output (flags
+   may all be off with `Iterations` 0 = reconstruct with the new weights). Judge like any round. Reset mode undoes the
+   weights; continuing from the job before is equivalent.
+6. **Branches** (particle-set tests, schedule alternatives): a second job on the same upstream `Population` output.
+   Never queue two jobs that must be compared against different upstream states without naming both in the report.
+7. **Final.** Measure the chosen round's species half-maps with relion-refine's direct `postprocess.sbatch` (`HALF1`,
+   `HALF2` = `<job dir>/species/<sp>/<sp>_half{1,2}.mrc`, `ANGPIX` = species pixel size, `MASK` = the RELION soft mask,
+   `OUTDIR` outside every job dir). For a re-export at M's geometry: Get tilt series (that round's `Population` + the
+   original tilt-series job) -> relion-refine Extract with `Positions` = a RELION particle set of the same particles.
+
+## 3. Read-only helpers on Relay job directories (write only OUTSIDE job dirs)
+
+`<J>` = `<space root>/<jobId>`; the population file is `<J>/<PopulationName>.population`; the species is in
+`<J>/species/<sp>/`; XMLs are in `<J>/sources/<source>/`. Keep one measurement folder per population outside the space
+root (e.g. `<project>/m_rounds/<population>/`) for `rounds_measured.csv`.
+
+- **Box-128 / density check before a round** (read-only, no `--save-round`):
+  `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/m_status.py" --population <J_prev>/<pop>.population`.
+- **Audit what a round changed** (no snapshots needed: the upstream job is the "before"):
+  `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/xml_diff.py" --before <J_prev>/sources/<source> --after <J>/sources/<source> --expect <terms>`
+  (`--expect none` for it0). Also count "Final score" lines in `<J>/std.out` (zero on every series = the box-128 no-op).
+- **Measure on the fixed RELION mask + cross-FSC guard**:
+  `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/measure_halfmaps.py" --half1 <J>/species/<sp>/<sp>_half1.mrc --half2 <J>/species/<sp>/<sp>_half2.mrc --mask <RELION soft mask> --label "<alias> <sp>" --ref <guard map> --ref-apix <A> [--ref-kind relion --ref-max-res <RELION res>] --csv <m_rounds>/rounds_measured.csv`
+  (label the iter-0 row `iter0 <sp>`; same guard map for every row).
+- **Transfer check after it0**:
+  `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/check_transfer.py" --population <J_it0>/<pop>.population --particles <Refine 3D dir>/run_data.star --relion-res <A on the same mask> --csv <m_rounds>/rounds_measured.csv`.
+- Relay also bakes `.relay/fsc_<species>.png` per finished round; that is M's own (grown-mask) FSC, not the number to report.
+
+UNTESTED in Relay (verify on the first real chain, then remove this line): MCore's log name and "Final score" lines in
+`std.out`; `m_status.py` / `check_transfer.py` on Relay's absolute species paths; Create data source with tomostars that
+have no XML (MTools may crash: give it only the series that were processed); the disk use per round.
+
+## 4. Record
+
+`project_state.py add <PROJECT> m_populations '{"name", "relay": {"project_id", "space_id", "population_job_ids": [...]},
+"rounds": [{"alias", "job_id", "upstream_job_id", "toggles": {...}, "grids": {...}, "fsc0143_relion_mask", "xfsc"}],
+"rounds_csv": "<m_rounds>/rounds_measured.csv", "source_refinement": ...}'`; update `best_round` / `resolution_A` (the
+RELION-mask number) as rounds finish. Downstream Relay stages connect by job id and port.
