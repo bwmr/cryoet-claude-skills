@@ -67,7 +67,8 @@ M refinement fields -> MCore flags (Relay names on the left; same meaning as rec
 2. **Binary mask** (outside job dirs), then Import mask with `PixelSize` = the export pixel size:
    `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/make_binary_mask.py" --map <postprocess job dir>/postprocess.mrc --soft-mask <soft mask> --mw-kda <MW> --out <dir>/mask_binary.mrc`.
 3. **Population + iter 0.** Create population -> Create data source (one per tilt-series job, chained) -> Create
-   species -> M refinement with `Iterations` 0, alias `it0`. Before queueing the species, check the particle count per
+   species -> M refinement with `Iterations` 0, alias `it0`; build and read back all of them, then queue them together
+   (Relay starts each when its inputs are ready). Later rounds are queued one at a time, after judging the previous one. Before queueing the species, check the particle count per
    tilt series (`run_data.star`) against `M_MIN_PTCL_PER_TS` and recommend a schedule (recipe.md "Choosing a schedule").
    After it0: section 3 checks (transfer, iter-0 measurement). A large gap to the RELION number is a transfer problem:
    stop and look.

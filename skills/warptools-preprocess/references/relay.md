@@ -66,6 +66,12 @@ Clone a job instead of re-running it when the old result matters.
    when queued with no `queueId`, show `Running` for a few seconds while they render a preview card, then `Finished`.
 2. Show the user the parameters and the queue, get a yes, then `queue_job` with the right `queueId`. Parameters,
    connections and consumed upstream files cannot change while a job is owned; to change them, abort and clone.
+   **Queue a whole chain at once**: a job whose inputs are not finished waits (WaitingForDependencies) and Relay starts
+   it when they are, in FIFO order among ready jobs. Build and read back every job of the chain, show them together,
+   queue them all. Exceptions: steps that need a human choice first (2D/3D class selection, particle/tomogram selection,
+   Deselect tilts) and steps whose settings depend on an upstream result (a QC check, the hand test, a re-export after
+   reading the FSC). If an upstream job fails, check the waiting jobs' status with `list_jobs` before re-queueing
+   (propagation of the failure to waiting jobs is untested here).
 3. Do NOT sit in a polling loop. Submit, read `get_job` once to confirm it left Building, report, and come back on the
    user's next turn. `get_job` has status and parameters only: no progress counts, no error text, no per-series
    numbers. `list_job_results` is empty for every step in this chain (outputs are not downloadable). Where to read:
