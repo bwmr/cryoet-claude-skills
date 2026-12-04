@@ -45,9 +45,11 @@ and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`)
   perfect; judge a foreign reference by the hand test below, not by iteration 1). Set `InitialLowPass` 60 for an external
   reference, 40 for your own.
 - **Grid mismatch.** `AutoResizeReference` (default true) emits `--trust_ref_size`, which (Relay's field help) makes RELION
-  re-scale and re-box a reference/mask whose pixel or box size differs instead of dying. Put reference and mask on the
-  exact export grid yourself (`prep_reference.py`, below) and set `AutoResizeReference` false so a mismatch fails loudly
-  instead of being silently resampled.
+  re-scale and re-box a reference/mask whose pixel or box size differs instead of dying (verified: iteration 0 prints
+  "Resizing input reference(s) to pixel_size= ... and box size= ..."). For an EXTERNAL map, put reference and mask on the
+  export grid yourself (`prep_reference.py`, below) and set `AutoResizeReference` false so a mismatch fails loudly. For a
+  previous Relay refinement of the same particles at another pixel size, connecting its `Reference` output directly with
+  `AutoResizeReference` true is fine (and keeps absolute greyscale: no `--firstiter_cc`); confirm the Resizing line.
 - **Mask:** connecting one adds `--solvent_mask` AND `--solvent_correct_fsc`. Always connect a mask for the final refine.
 - **No `--preread_images` option, no GPU ids.** `UseScratch` (a path) becomes `--scratch_dir`. `--gpu` is bare: RELION
   uses every GPU the job can see; `NGpus` is only the queue request. Preread goes in `AdditionalArguments`
@@ -132,9 +134,17 @@ and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`)
      `rlnRandomSubset` (the half split continues), and drops the other tilt-series sets' particles. Check the per-tomogram
      counts in each new `particles.star` against `run_data.star` (a few edge losses are normal) and re-run the duplicate
      audit on the new STARs.
-   - Reference: the refine's `run_class001.mrc` through `prep_reference.py --ref ... --angpix <new> --box <new> --lowpass
-     40` (outside job dirs), then Import map; mask: the same mask through `prep_reference.py --mask` (compare the reported
-     volume with the old mask's), Import mask.
+   - Reference: connect the previous refine's `Reference` output directly and set `AutoResizeReference` true (RELION
+     rescales it; absolute scale, so no `--firstiter_cc`). Alternative: `prep_reference.py --ref run_class001.mrc --angpix
+     <new> --box <new> --lowpass 40` + Import map (forces `--firstiter_cc`). Mask: the same mask through `prep_reference.py
+     --mask` (compare the reported volume with the old mask's), Import mask (Create species and post-processing need it on
+     the new grid anyway).
+   - Angular prior: `--sigma_ang` priors the INPUT angles from the first iteration (+-3 sigma), so every later refinement
+     stays local around the picker / template-matching angles. If a finer re-export leaves the FSC unchanged, the test is
+     one refine without it (global search): if the poses still move < ~1 deg median and the curve is the same, the poses
+     were already right and the limit is the data (geometry, CTF, particle count: M), not the prior. Without the prior, set
+     `LocalSearchesFrom` 4 (RELION's default): with 5, the 1.875 deg step is still a GLOBAL search, several hours per
+     iteration for a few thousand particles at box 128 on two mid-range GPUs (seen: 5-7 h per iteration).
    - Clone the Refine 3D, rewire `Particles` (both new extracts), `Reference`, `Mask`; set `InitialLowPass` to at least
      `HalfmapJoinResolution` (40): the map came from BOTH halves of these particles, so a finer start shares that band
      between the halves; everything else unchanged (offsets are pixels, so they scale). Clone Post-processing, wire it to
@@ -144,7 +154,9 @@ and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`)
      not that the re-export failed. Report it as "now measured", not as a gain. Check it: the curves should agree shell by
      shell up to the old Nyquist, and the new one must keep some correlation beyond it (zero beyond it = the images were
      upsampled, i.e. the source averages were binned); poses that moved < ~1 deg median mean the refine only reproduced
-     the previous one (expected with `--sigma_ang` and refined priors).
+     the previous one (expected with `--sigma_ang` and refined priors). When the FSC tail is flat around 0.1-0.15, the
+     refine's "Final resolution" and the post-process 0.143 crossing can differ by ~1 A on the same mask (seen 10.5 vs
+     11.3 A): report the post-process number and say the tail is flat.
 
 **Report** as in SKILL.md: particles in, particles in `run_data.star`, iterations, masked resolution, fscrand_hi, mask
 (file + volume), duplicates removed, with raw counts.
