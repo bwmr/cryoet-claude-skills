@@ -133,7 +133,31 @@ Verified on a live chain (3,898 particles, 6 series, 2 mid-range GPUs): `m_statu
 population and species paths; a round takes ~10 min; each job directory holds ~170-200 MB (the species maps dominate).
 Untested: Create data source with tomostars that have no XML (MTools may crash: give it only processed series).
 
-## 4. Record
+## 4. Lessons from the first live Relay run (70S ribosomes, 3,898 particles, 6 series, ~650/TS, 4.25 A/px)
+
+Seeded from a RELION refine at 11.3 A (post-processed, B -75, same mask throughout). Each step judged on the RELION mask
+and against an external EMDB map of the same complex (EMD-12334, hand-checked), one CSV per lineage:
+- it0 12.4 A (no weights yet) -> r1 stage angles + image warp + poses 11.2 -> + per-TILT weights 11.05 -> r2 + volume warp
+  10.4 -> r3 same terms 10.36 (plateau) -> + per-SERIES weights 9.67 (largest single gain; 4 of 6 series down-weighted) ->
+  r4 9.61 -> + magnification 9.53 -> 19 more rounds of the same set 9.25. Post-processed like the RELION job: 9.23 A
+  (fscrand_hi 0.032) vs 11.33 A. Rounds ~10 min each on two mid-range GPUs.
+- Rejected (each a branch, judged against its parent): per-tilt defocus with `CtfMinResolution` raised to 10 at ~9.5 A
+  (no gain, astigmatism angle swung 60+ deg); re-fitting per-TILT weights after the geometry moved (worse, twice); per-tilt
+  + per-series together after r4 (worse). Fit per-tilt weights once after r1, per-series weights after a plateau.
+- **Magnification = pixel-size calibration.** `RefineMag` settled the anisotropic part in two rounds, but the isotropic part
+  moved only ~0.1-0.2% per MCore invocation (`Iterations` 9 moved it no faster than 3) and walked ~3% over 25 rounds, while
+  the own FSC kept improving slowly. A voxel-size scan of the maps against the EMDB map (ChimeraX `fitmap` at a series of
+  `volume voxelSize` values, starting from a correct global fit) put the nominal pixel ~3% too large, and M's map moved
+  toward that optimum as the correction grew. So: when `MagnificationCorrection`'s diagonal keeps drifting, calibrate the
+  pixel size (EMDB map or atomic model) and fix it upstream instead of spending dozens of rounds; report resolutions as
+  nominal (the voxel label is unchanged) with the scale caveat. While the scale moves, the cross-FSC to an external map rises
+  from the scale match itself: do not read that rise as resolution.
+- Final number: relion-refine `postprocess.sbatch` on `<J>/species/<sp>/<sp>_half{1,2}.mrc` with the RELION soft mask
+  resampled onto the species box (`prep_reference.py --mask --box <species box>`), `ADHOC_BFAC` and `MTF` as in the RELION
+  Post-processing job (near 10 A the auto B-factor fit has no range). Tilt-movie refinement was not tried in Relay: it
+  works on movie-level files that sit outside the population copy, so isolation does not cover it.
+
+## 5. Record
 
 `project_state.py add <PROJECT> m_populations '{"name", "relay": {"project_id", "space_id", "population_job_ids": [...]},
 "rounds": [{"alias", "job_id", "upstream_job_id", "toggles": {...}, "grids": {...}, "fsc0143_relion_mask", "xfsc"}],
