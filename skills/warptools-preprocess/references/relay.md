@@ -70,8 +70,9 @@ Clone a job instead of re-running it when the old result matters.
    it when they are, in FIFO order among ready jobs. Build and read back every job of the chain, show them together,
    queue them all. Exceptions: steps that need a human choice first (2D/3D class selection, particle/tomogram selection,
    Deselect tilts) and steps whose settings depend on an upstream result (a QC check, the hand test, a re-export after
-   reading the FSC). If an upstream job fails, check the waiting jobs' status with `list_jobs` before re-queueing
-   (propagation of the failure to waiting jobs is untested here).
+   reading the FSC). If an upstream job fails, its queued downstream jobs stay `Waiting` (no propagation). To fix the
+   chain: a waiting job cannot be rewired ("pending execution work") and an aborted or failed job cannot be queued again
+   ("Job cannot be started"), so clone the failed job, abort the waiting ones, clone them too, rewire the clones, queue.
 3. Do NOT sit in a polling loop. Submit, read `get_job` once to confirm it left Building, report, and come back on the
    user's next turn. `get_job` has status and parameters only: no progress counts, no error text, no per-series
    numbers. `list_job_results` is empty for every step in this chain (outputs are not downloadable). Where to read:

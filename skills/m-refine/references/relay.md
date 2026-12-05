@@ -60,10 +60,21 @@ M refinement fields -> MCore flags (Relay names on the left; same meaning as rec
 1. **Seed.** From the relion-refine record: the Refine 3D job (its `Particles` and `Reference` ports), the soft mask, the
    Post-processing job's `postprocess.mrc`, the tilt-series job(s) its Extract jobs used, the export pixel size. Read-only
    check for a previous M run in those XMLs:
-   `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/_lib/reset_ctf_cs.py" <tilt-series job dir> --out_dir <scratch> --dry_run`
-   (Import Warp metadata keeps its XMLs in the job directory; for other tilt-series jobs find the `*.xml` folder first). If it reports a fitted Cs / odd Zernikes, write the reset copy to a
-   folder OUTSIDE every Relay job directory (without `--dry_run`), bring it in with Import Warp metadata (warptools
+   `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/_lib/reset_ctf_cs.py" <tilt-series job dir>/*.xml --cs_mm <nominal Cs> --zero_zernike_odd --out_dir <scratch> --dry_run`
+   (Import Warp metadata keeps its XMLs in the job directory; for other tilt-series jobs find the `*.xml` folder first;
+   `--cs_mm` is required unless `MICROSCOPE_CS_MM` is set). If it reports a fitted Cs / odd Zernikes, write the reset copy
+   to a folder OUTSIDE every Relay job directory (without `--dry_run`), bring it in with Import Warp metadata (warptools
    `relay.md`), and use that tilt-series output below. Never edit XMLs inside a job directory.
+   - **Movie paths (verified failure).** MTools create_source hashes the RAW first movie of every series at
+     `DataDirectory` (XML attribute, if set) + `MoviePath`; M later reads the averages from `average/` next to that path.
+     WarpTools extraction never reads raw movies and takes its base from the settings, so XMLs that extract fine can still
+     fail in Create data source (`FileNotFoundException ... GetDataHash`). XMLs imported from another project (stale
+     `DataDirectory`, relative `../<jobId>/` movie paths) need a prepared copy: a folder per tilt-series set with links to
+     the raw movies plus an `average` link to the Motion & CTF job's `average/`, and XML copies whose `MoviePath` lines are
+     ABSOLUTE paths into it (Import Warp metadata of those copies). Check every tilt resolves to both files first.
+   - **Stored grid sizes.** Read the XMLs' `GridMovementX` / `GridVolumeWarpX` sizes before choosing grids: imported
+     XMLs can already carry a non-zero image-warp field, and a different `RefineImageWarpGrid` resamples it (xml_diff
+     ERROR). Use the stored size; choose freely only where the stored grid is 1x1.
 2. **Binary mask** (outside job dirs), then Import mask with `PixelSize` = the export pixel size:
    `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/make_binary_mask.py" --map <postprocess job dir>/postprocess.mrc --soft-mask <soft mask> --mw-kda <MW> --out <dir>/mask_binary.mrc`.
 3. **Population + iter 0.** Create population -> Create data source (one per tilt-series job, chained) -> Create
@@ -74,11 +85,17 @@ M refinement fields -> MCore flags (Relay names on the left; same meaning as rec
    stop and look.
 4. **Rounds.** Each round = a new M refinement whose `Population` input is the previous round's output (clone the
    previous round job, then `disconnect_jobs` its input and connect the previous round's `Population` output; or create
-   it fresh). Set the cumulative toggles of recipe.md, repeat the SAME grid sizes every round, re-set the five unsaved
-   toggles, read back, confirm, queue on the heavy queue. Before queueing, run the box-128 check (section 3) on the
+   it fresh). Set the cumulative toggles of recipe.md, repeat the SAME grid sizes every round, read back, confirm, queue
+   on the heavy queue. A round with weights is a chain of three jobs queued together: M refinement -> Estimate weights ->
+   M refinement `Iterations` 0 (reconstruct with the new weights); measure both refinements. Before queueing, run the box-128 check (section 3) on the
    upstream job. After each round: section 3 audit + measurement; continue / add a term / stop exactly as in SKILL.md.
-5. **Weights (optional, late).** Estimate weights on the last round's output, then an M refinement on its output (flags
-   may all be off with `Iterations` 0 = reconstruct with the new weights). Judge like any round. Reset mode undoes the
+5. **Weights.** Estimate weights needs the per-series FSCs that only a refinement pass writes: directly after it0
+   (`Iterations` 0) it crashes ("No items with FSC data found"). Put it after a round with `Iterations` >= 1, then an M
+   refinement with `Iterations` 0 to reconstruct with the weights. Set `CoresPerWorker` within the queue's CPU count
+   (default 16; a request the queue can never satisfy waits forever). Per-tilt weights (`ResolveTilts`) can be worth more
+   than a round: seen +0.16 A on top of the first geometry round, closing an it0 gap to RELION of ~1.1 A (RELION estimates
+   per-tilt noise, M it0 weights all tilts equally). So a large it0 gap with exact positions (check_transfer) and a high
+   cross-FSC to the RELION map is not yet a transfer problem: re-judge it after round 1 + weights. Reset mode undoes the
    weights; continuing from the job before is equivalent.
 6. **Branches** (particle-set tests, schedule alternatives): a second job on the same upstream `Population` output.
    Never queue two jobs that must be compared against different upstream states without naming both in the report.
@@ -97,17 +114,24 @@ root (e.g. `<project>/m_rounds/<population>/`) for `rounds_measured.csv`.
   `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/m_status.py" --population <J_prev>/<pop>.population`.
 - **Audit what a round changed** (no snapshots needed: the upstream job is the "before"):
   `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/xml_diff.py" --before <J_prev>/sources/<source> --after <J>/sources/<source> --expect <terms>`
-  (`--expect none` for it0). Also count "Final score" lines in `<J>/std.out` (zero on every series = the box-128 no-op).
+  (`--expect none` for it0; there MCore's write of the settings' tomogram thickness into `VolumeDimensionsAngstrom` is
+  benign when the settings' `DimensionsZ` is what extraction used). Count "Final score" lines in
+  `<J>/refinement_temp/logs/*-refine-*.log` (not `std.out`; none on any series = the box-128 no-op).
 - **Measure on the fixed RELION mask + cross-FSC guard**:
   `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/measure_halfmaps.py" --half1 <J>/species/<sp>/<sp>_half1.mrc --half2 <J>/species/<sp>/<sp>_half2.mrc --mask <RELION soft mask> --label "<alias> <sp>" --ref <guard map> --ref-apix <A> [--ref-kind relion --ref-max-res <RELION res>] --csv <m_rounds>/rounds_measured.csv`
-  (label the iter-0 row `iter0 <sp>`; same guard map for every row).
+  (label the iter-0 row `iter0 <sp>`; same guard map for every row). The GUARD line compares with the LAST row of the
+  CSV: with branches, keep one CSV per lineage (or re-measure the parent right before) so a row is never judged against a
+  sibling. External guard (preferred: a RELION-map guard flagged a real round-1 gain as FELL at 12 A, the shared-noise
+  artefact of SKILL.md): an EMDB map of the same complex, Gaussian-filtered (~2 A sigma), resampled onto the species grid
+  and fitted to the it0 map in BOTH hands with ChimeraX (`volume gaussian`, `volume resample onGrid`, `volume flip axis z`,
+  `fitmap ... search 300 radius 60 metric correlation`; keep the clearly better hand, saved `onGrid` the species map).
 - **Transfer check after it0**:
   `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/check_transfer.py" --population <J_it0>/<pop>.population --particles <Refine 3D dir>/run_data.star --relion-res <A on the same mask> --csv <m_rounds>/rounds_measured.csv`.
 - Relay also bakes `.relay/fsc_<species>.png` per finished round; that is M's own (grown-mask) FSC, not the number to report.
 
-UNTESTED in Relay (verify on the first real chain, then remove this line): MCore's log name and "Final score" lines in
-`std.out`; `m_status.py` / `check_transfer.py` on Relay's absolute species paths; Create data source with tomostars that
-have no XML (MTools may crash: give it only the series that were processed); the disk use per round.
+Verified on a live chain (3,898 particles, 6 series, 2 mid-range GPUs): `m_status.py` and `check_transfer.py` read Relay's
+population and species paths; a round takes ~10 min; each job directory holds ~170-200 MB (the species maps dominate).
+Untested: Create data source with tomostars that have no XML (MTools may crash: give it only processed series).
 
 ## 4. Record
 
