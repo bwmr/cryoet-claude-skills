@@ -139,14 +139,14 @@ Seeded from a RELION refine at 11.3 A (post-processed, B -75, same mask througho
 and against an external EMDB map of the same complex (EMD-12334, hand-checked), one CSV per lineage:
 - it0 12.4 A (no weights yet) -> r1 stage angles + image warp + poses 11.2 -> + per-TILT weights 11.05 -> r2 + volume warp
   10.4 -> r3 same terms 10.36 (plateau) -> + per-SERIES weights 9.67 (largest single gain; 4 of 6 series down-weighted) ->
-  r4 9.61 -> + magnification 9.53 -> 19 more rounds of the same set 9.25. Post-processed like the RELION job: 9.23 A
-  (fscrand_hi 0.032) vs 11.33 A. Rounds ~10 min each on two mid-range GPUs.
+  r4 9.61 -> + magnification 9.53 -> 24 more rounds of the same set 9.20 (flat over the last three). Post-processed like
+  the RELION job: 9.23 A (fscrand_hi 0.033) vs 11.33 A, nominal pixel units. Rounds ~10 min each on two mid-range GPUs.
 - Rejected (each a branch, judged against its parent): per-tilt defocus with `CtfMinResolution` raised to 10 at ~9.5 A
   (no gain, astigmatism angle swung 60+ deg); re-fitting per-TILT weights after the geometry moved (worse, twice); per-tilt
   + per-series together after r4 (worse). Fit per-tilt weights once after r1, per-series weights after a plateau.
 - **Magnification = pixel-size calibration.** `RefineMag` settled the anisotropic part in two rounds, but the isotropic part
-  moved only ~0.1-0.2% per MCore invocation (`Iterations` 9 moved it no faster than 3) and walked ~3% over 25 rounds, while
-  the own FSC kept improving slowly. A voxel-size scan of the maps against the EMDB map (ChimeraX `fitmap` at a series of
+  moved only ~0.1-0.2% per MCore invocation (`Iterations` 9 moved it no faster than 3) and walked to +3.2% over 25 rounds,
+  while the own FSC kept improving slowly; it flattened where the external-map scan below predicted (+3.2%). A voxel-size scan of the maps against the EMDB map (ChimeraX `fitmap` at a series of
   `volume voxelSize` values, starting from a correct global fit) put the nominal pixel ~3% too large, and M's map moved
   toward that optimum as the correction grew. So: when `MagnificationCorrection`'s diagonal keeps drifting, calibrate the
   pixel size (EMDB map or atomic model) and fix it upstream instead of spending dozens of rounds; report resolutions as
