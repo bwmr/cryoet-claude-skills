@@ -22,7 +22,9 @@
 #      HALF1 + HALF2; OUTDIR (default JOBDIR, else the dir of HALF1); TAG (output rootname, default postprocess);
 #      ANGPIX (default: _rlnImagePixelSize from DATA_STAR's optics table, DATA_STAR defaulting to $JOBDIR/run_data.star;
 #      NOT the half-map header, which RELION writes rounded, e.g. 2.2526 for 2.25); AUTOB_LOWRES (10); LOCRES (0);
-#      LOCRES_BFAC (default: the global run's fitted B-factor); LOCRES_NP (default SLURM_NTASKS).
+#      LOCRES_BFAC (default: the global run's fitted B-factor); LOCRES_NP (default SLURM_NTASKS); ADHOC_BFAC (a fixed
+#      sharpening B, e.g. -75, instead of --auto_bfac: needed near 10 A where the Guinier fit has no range, and to match a
+#      Relay Post-processing job's ManualBfactor); MTF + MTF_ANGPIX (detector MTF star and its original pixel size).
 # Reports FSC 0.143 and fscrand_hi = max |phase-randomised masked FSC| at resolutions finer than FSCRAND_RES (12 A).
 # It must be <= 0.05; above that the mask edge is manufacturing correlation (dilate the mask and re-run).
 # fscrand_hi cannot see cross-half duplicates - run dedup_audit.py BEFORE refining for that.
@@ -59,8 +61,10 @@ printf 'half1 %s\nhalf2 %s\n' "${HALF1}" "${HALF2}"
 echo "angpix ${ANGPIX} | mask ${MASK} | out ${OUTDIR}/${TAG}"
 # rootname, never a trailing slash: '--o dir/' writes dot-files
 RC=0
+if [[ -n "${ADHOC_BFAC:-}" ]]; then BOPT=(--adhoc_bfac "${ADHOC_BFAC}"); else BOPT=(--auto_bfac --autob_lowres "${AUTOB_LOWRES:-10}"); fi
+MOPT=(); [[ -n "${MTF:-}" ]] && MOPT=(--mtf "${MTF}" ${MTF_ANGPIX:+--mtf_angpix "${MTF_ANGPIX}"})
 relion_postprocess --i "${HALF1}" --i2 "${HALF2}" --o "${OUTDIR}/${TAG}" --mask "${MASK}" --angpix "${ANGPIX}" \
-    --auto_bfac --autob_lowres "${AUTOB_LOWRES:-10}" > "${OUTDIR}/${TAG}.log" 2>&1 || RC=$?
+    "${BOPT[@]}" "${MOPT[@]}" > "${OUTDIR}/${TAG}.log" 2>&1 || RC=$?
 if (( RC != 0 )) || [[ ! -s "${OUTDIR}/${TAG}.star" ]]; then
     tail -5 "${OUTDIR}/${TAG}.log" >&2; echo "ERROR: relion_postprocess failed (rc ${RC})" >&2; exit "$(( RC ? RC : 1 ))"
 fi
