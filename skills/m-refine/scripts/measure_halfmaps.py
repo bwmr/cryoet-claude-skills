@@ -188,20 +188,28 @@ def append_csv(path, row):
     return old
 
 
+XFSC_FLOOR = 0.05   # below this on both sides a cross-FSC sample carries no signal from the guard
+
+
 def guard_verdict(row, prev):
     same = [r for r in prev if r.get("guard_ref") == row["guard_ref"] and r.get("guard_kind") == row["guard_kind"]]
     if not same:
         print("  GUARD no earlier row measured against %s - this row is the baseline (re-measure iter0 with this "
               "reference before judging rounds)" % row["guard_ref"])
         return
-    p = same[-1]; fell, rose = [], []
+    p = same[-1]; fell, rose, noise = [], [], []
     for r in XFSC_AT:
         k = "xfsc_%sA" % r
         try:
-            d = float(row[k]) - float(p[k])
+            old, new = float(p[k]), float(row[k])
         except (TypeError, ValueError):
             continue
+        if old < XFSC_FLOOR and new < XFSC_FLOOR:   # no signal shared with the guard here: a change is noise
+            noise.append("%s A" % r); continue
+        d = new - old
         (fell if d < -0.01 else rose).append("%s A %+.3f" % (r, d))
+    if noise:
+        print("  (not judged, cross-FSC < %.2f before and after: %s)" % (XFSC_FLOOR, ", ".join(noise)))
     own = "own FSC0.143 %.2f -> %.2f A" % (float(p["fsc0143"]), float(row["fsc0143"]))
     if fell:
         print("  GUARD FELL vs %s (%s; cross-FSC %s) - overfitting signature: do not stack another round; "
