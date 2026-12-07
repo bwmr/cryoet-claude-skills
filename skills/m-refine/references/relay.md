@@ -145,13 +145,14 @@ and against an external EMDB map of the same complex (EMD-12334, hand-checked), 
   (no gain, astigmatism angle swung 60+ deg); re-fitting per-TILT weights after the geometry moved (worse, twice); per-tilt
   + per-series together after r4 (worse). Fit per-tilt weights once after r1, per-series weights after a plateau.
 - **Magnification = pixel-size calibration.** `RefineMag` settled the anisotropic part in two rounds, but the isotropic part
-  moved only ~0.1-0.2% per MCore invocation (`Iterations` 9 moved it no faster than 3) and walked to +3.2% over 25 rounds,
-  while the own FSC kept improving slowly; it flattened where the external-map scan below predicted (+3.2%). A voxel-size scan of the maps against the EMDB map (ChimeraX `fitmap` at a series of
-  `volume voxelSize` values, starting from a correct global fit) put the nominal pixel ~3% too large, and M's map moved
-  toward that optimum as the correction grew. Independent check: the user's own calibration of the same microscope at
-  twice the magnification put the nominal pixel 2.7% large (0.67 -> 0.6521 A/px), in line with the 3.1-3.2% found here. So: when `MagnificationCorrection`'s diagonal keeps drifting, calibrate the
-  pixel size (EMDB map or atomic model) and fix it upstream instead of spending dozens of rounds; report resolutions as
-  nominal (the voxel label is unchanged) with the scale caveat. While the scale moves, the cross-FSC to an external map rises
+  moved only ~0.1-0.2% per MCore invocation (`Iterations` 9 moved it no faster than 3) and needed ~25 rounds to settle at a
+  few percent, while the own FSC kept improving slowly. A voxel-size scan of the maps against the EMDB map (ChimeraX
+  `fitmap` at a series of `volume voxelSize` values, starting from a correct global fit) predicted the same scale, and M's
+  map moved toward that optimum as the correction grew. So: when `MagnificationCorrection`'s diagonal keeps drifting, check
+  the site calibration (`cryoet_calibrated_pixel <nominal pixel>`, config `PIXEL_CALIBRATION`). With one, compare it with
+  the drift and offer to reprocess at the calibrated pixel size; without one, calibrate (EMDB map or atomic model) and ask
+  the user to record the result in `PIXEL_CALIBRATION` (site data: never in the skill) instead of spending dozens of rounds.
+  Report resolutions as nominal (the voxel label is unchanged) with the scale caveat. While the scale moves, the cross-FSC to an external map rises
   from the scale match itself: do not read that rise as resolution.
 - Final number: relion-refine `postprocess.sbatch` on `<J>/species/<sp>/<sp>_half{1,2}.mrc` with the RELION soft mask
   resampled onto the species box (`prep_reference.py --mask --box <species box>`), `ADHOC_BFAC` and `MTF` as in the RELION

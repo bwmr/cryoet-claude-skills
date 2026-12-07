@@ -118,7 +118,9 @@ and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`)
    `relion_refine_mpi ... --pipeline_control <jobId>` process disappearing (crash); `get_job_stdout` reads `std.out`.
 9. **Measure.** Create Post-processing: `Map` <- the refine's `Reference` port (it needs the half-maps), `Mask`, and
    `CalibratedPixelSize` = the true export pixel size from the optics table (not the half-map header, which RELION rounds;
-   -1 would use the header). `EstimateBfactor` or `ManualBfactor`, `DetectorMtf` if known. Then
+   -1 would use the header). If the data were processed at a nominal pixel size and the site has a calibration
+   (`cryoet_calibrated_pixel <raw nominal pixel>`, config `PIXEL_CALIBRATION`), report the resolution both ways: nominal,
+   and scaled by calibrated / nominal, labelled. `EstimateBfactor` or `ManualBfactor`, `DetectorMtf` if known. Then
    `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/fsc_report.py" <space root>/<postprocess jobId>/postprocess.star`:
    FSC 0.143 and `fscrand_hi` (<= 0.05 or the mask is too tight). A resolution equal to 2 x the pixel size is the Nyquist
    limit, not a measurement: re-export at a finer pixel size (step 10). Local resolution is not available in Relay: use the direct

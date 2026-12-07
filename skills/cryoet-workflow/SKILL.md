@@ -35,9 +35,9 @@ detected value, options - and wait for the answers. Ask only what detection coul
    TeamTomo and ChimeraX are always direct.
    - `direct`: continue with step 3 as written.
    - `relay`: skip A1-A7 and B2-B4 (scheduler, partitions, Warp/RELION/IMOD paths belong to the Relay host); still ask
-     B1 and the direct-only parts of B5. If no Relay MCP server is registered, do **Install the Relay MCP server**
+     A8 (microscope calibration), B1 and the direct-only parts of B5. If no Relay MCP server is registered, do **Install the Relay MCP server**
      below first. If the user cannot or will not, record `direct` and say Relay can be chosen later by re-running setup.
-3. Ask questions A1-A7, B1-B5 of `references/intake.md` that are still open (see step 2 for what `relay` skips). A4
+3. Ask questions A1-A8, B1-B5 of `references/intake.md` that are still open (see step 2 for what `relay` skips). A4
    (GPU request syntax) and A6 (scratch) always need the user. A tool the user does not have stays empty - that is a
    valid answer, not a blocker. Env values may be an env script path, `conda:<name-or-path>`, `venv:<path>` or
    `module:<name>`.

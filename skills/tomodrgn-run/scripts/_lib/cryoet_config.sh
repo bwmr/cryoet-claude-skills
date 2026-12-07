@@ -36,6 +36,17 @@ cryoet_backend() {
   esac
 }
 
+# cryoet_calibrated_pixel NOMINAL : print the site-calibrated pixel size (A/px) for a nominal one from PIXEL_CALIBRATION
+#   ("nominal:calibrated ..."; match within 0.5%). rc 1 = no calibration known for that pixel (use and report nominal).
+cryoet_calibrated_pixel() {
+  local nom="$1" pair n c
+  for pair in ${PIXEL_CALIBRATION:-}; do
+    n="${pair%%:*}"; c="${pair#*:}"
+    awk -v a="$nom" -v b="$n" 'BEGIN{d=(a-b)/b; if (d<0) d=-d; exit !(b>0 && d<=0.005)}' && { echo "$c"; return 0; }
+  done
+  return 1
+}
+
 # cryoet_require KEY [KEY...] : fail (rc 3) naming every empty key.
 cryoet_require() {
   local k missing=""

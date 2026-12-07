@@ -63,6 +63,18 @@ def have(stage, cfg):
     }[stage]
 
 
+def calibrated_pixel(cfg, nominal, tol=0.005):
+    """Site-calibrated pixel size (A/px) for a nominal one from PIXEL_CALIBRATION ("nominal:calibrated ..."), or None."""
+    for pair in (cfg.get("PIXEL_CALIBRATION") or "").split():
+        try:
+            n, c = (float(x) for x in pair.split(":", 1))
+        except ValueError:
+            continue
+        if n > 0 and abs(float(nominal) - n) / n <= tol:
+            return c
+    return None
+
+
 def cs_mm(cfg, cli_value=None):
     """Spherical aberration: CLI > config MICROSCOPE_CS_MM > None (caller must read it from the data/XML)."""
     v = cli_value if cli_value is not None else cfg.get("MICROSCOPE_CS_MM")

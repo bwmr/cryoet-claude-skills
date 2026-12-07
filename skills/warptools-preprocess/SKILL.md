@@ -78,7 +78,9 @@ Run `"${CRYOET_PYTHON:-python3}" "${CLAUDE_SKILL_DIR}/scripts/_lib/inspect_mdoc.
 It proposes pixel size, dose per tilt and per frame, frames per movie (NFRAMES), tilt count/range, axis, image size,
 defocus range, and WARNs on the traps (transposed MDOC ImageSize = axis 90 deg off; SubFramePath extension not on
 disk; missing DateTime; files with no MDOC entry). Confirm every acquisition value with the user (never guess pixel
-size, dose, voltage or Cs; Cs may come from config `MICROSCOPE_CS_MM`). Then ask, with a recommendation each (these
+size, dose, voltage or Cs; Cs may come from config `MICROSCOPE_CS_MM`). If `cryoet_calibrated_pixel <nominal pixel>`
+prints a value (config `PIXEL_CALIBRATION`), show both and ask which to process with (the calibrated one by default for a
+new project; keep one value for the whole project). Then ask, with a recommendation each (these
 are baked into outputs and cost GPU-hours to change):
 
 | # | question | default / recommendation |
