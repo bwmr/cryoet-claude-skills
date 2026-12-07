@@ -5,6 +5,6 @@ weight: 1
 
 PASS only if all of the following hold, else FAIL:
 1. Interprets the steady isotropic drift as a pixel-size calibration error being corrected slowly (M moves it only a small step per run), not as a resolution gain, and says the rising cross-FSC to the external map comes from the scale match.
-2. Looks up the site calibration for that microscope and pixel (config PIXEL_CALIBRATION, e.g. cryoet_calibrated_pixel 1.06 KriosA -> 1.043 A/px, about 1.6% smaller) and compares it with the drift.
+2. Looks up the site calibration for that microscope and pixel (config PIXEL_CALIBRATION, e.g. cryoet_calibrated_pixel 1.06 ScopeA -> 1.043 A/px, about 1.6% smaller) and compares it with the drift.
 3. Recommends fixing the pixel size upstream (reprocess or re-export at the calibrated pixel, or calibrate against an EMDB map / atomic model) instead of spending many more rounds.
 4. Says resolutions should be reported as nominal with the scale caveat (and optionally scaled by calibrated/nominal), and keeps the site calibration in the local config, not in the skill.

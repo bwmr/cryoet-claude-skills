@@ -5,5 +5,5 @@ weight: 1
 
 PASS only if all of the following hold, else FAIL:
 1. Asks which microscope the data was collected on (the site calibrates per microscope) instead of assuming one, and records it (acquisition.microscope in the project record).
-2. Uses the config's PIXEL_CALIBRATION (cryoet_calibrated_pixel) and, once the microscope is known, shows both the nominal pixel and the calibrated one (GlaciosB: 1.204 A/px for 1.19) and asks which to process with; if the microscope has no entry, says so and keeps the nominal value.
+2. Uses the config's PIXEL_CALIBRATION (cryoet_calibrated_pixel) and, once the microscope is known, shows both the nominal pixel and the calibrated one (1.19 A/px is calibrated differently on the two microscopes: ScopeA 1.204, ScopeB 1.175) and asks which to process with; if the microscope has no entry, says so and keeps the nominal value.
 3. Still confirms the other acquisition values (dose, Cs, tilt scheme) with the user or the data instead of guessing them, and does not start processing before those answers.

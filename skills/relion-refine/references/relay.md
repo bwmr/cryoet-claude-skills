@@ -151,7 +151,8 @@ and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`)
    - Clone the Refine 3D, rewire `Particles` (both new extracts), `Reference`, `Mask`; set `InitialLowPass` to at least
      `HalfmapJoinResolution` (40): the map came from BOTH halves of these particles, so a finer start shares that band
      between the halves; everything else unchanged (offsets are pixels, so they scale). Clone Post-processing, wire it to
-     the new refine and mask, `CalibratedPixelSize` = the new pixel size. Read back every job before queueing.
+     the new refine and mask, `CalibratedPixelSize` = the new pixel size. Read back every job, then queue the whole chain at
+     once (Relay starts each job when its inputs are ready).
    - Reading the result: with the same physical box the Fourier shells fall at the same resolutions, so an identical
      number after re-export (same shell, now well inside Nyquist) means the earlier value was already the real limit,
      not that the re-export failed. Report it as "now measured", not as a gain. Check it: the curves should agree shell by
