@@ -26,7 +26,6 @@
 #                                     resolutions coarser than RELION_RES count and a caveat is printed.
 #                                     REF_MAP=.. is the legacy name (= GUARD_REF with kind relion). Use the SAME guard
 #                                     map for iter0 and every round (re-measure iter0 on it if you switch).
-#                                     # NEEDS AUTHOR REVIEW: external-map default + RELION cutoff is a proposed rule change.
 #   ITER (3)  MIN_PARTICLES (50)  FIRST_ITER_FRACTION (e.g. 0.7 when a grid is introduced)
 #   WEIGHTS="--resolve_items"         run EstimateWeights first (per-series weights; "--resolve_frames" = per tilt,
 #                                     averaged over series). Needs *_fsc.mrc from a previous MCore round in

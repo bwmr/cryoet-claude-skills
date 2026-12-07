@@ -151,8 +151,6 @@ FIELDS = ["label", "fsc05", "fsc0143", "fscrand_hi"] + ["xfsc_%sA" % r for r in 
     ["guard_ref", "guard_kind", "guard_maxres"]
 
 
-# NEEDS AUTHOR REVIEW: preferring an external guard map and cutting the RELION-map cross-FSC off at the RELION
-# resolution is a scientific rule change proposed from one end-to-end test; the original author must approve it.
 def guard_kind(a):
     """(kind, max_res) for the guard reference; see --ref-kind."""
     kind, maxres = a.ref_kind, a.ref_max_res
