@@ -71,8 +71,9 @@ Clone a job instead of re-running it when the old result matters.
    queue them all. Exceptions: steps that need a human choice first (2D/3D class selection, particle/tomogram selection,
    Deselect tilts) and steps whose settings depend on an upstream result (a QC check, the hand test, a re-export after
    reading the FSC). If an upstream job fails, its queued downstream jobs stay `Waiting` (no propagation). To fix the
-   chain: a waiting job cannot be rewired ("pending execution work") and an aborted or failed job cannot be queued again
-   ("Job cannot be started"), so clone the failed job, abort the waiting ones, clone them too, rewire the clones, queue.
+   chain: a waiting job cannot be rewired ("pending execution work"), so abort the waiting ones first. An aborted or failed
+   job is queued again after `clear_job` ("Job cannot be started" until it is cleared); clearing wipes its directory and
+   needs Manage access. Without Manage access, clone it instead (see "A failed job" below), rewire the clones, queue.
 3. Do NOT sit in a polling loop. Submit, read `get_job` once to confirm it left Building, report, and come back on the
    user's next turn. `get_job` has status and parameters only: no progress counts, no error text, no per-series
    numbers. `list_job_results` is empty for every step in this chain (outputs are not downloadable). Where to read:
@@ -158,7 +159,8 @@ by job id and port, not by directory: keep the ids.
 - **AreTomo job fails at once, stderr `WarpTools: command not found`**: the queue's `aretomo2` module block replaced PATH
   (`export PATH=/path/to/AreTomo2` without `:$PATH`). The fix is in Relay's queue configuration, not here. Read the rendered
   `<job dir>/submit.sh` to see what the queue actually generated; it is the quickest diagnosis of any "command not found".
-- **A failed job cannot be started again** ("Job cannot be started"), and `clear_job` needs Manage access. With EditRun:
+- **A failed or aborted job is re-run with `clear_job` then `queue_job`** ("Job cannot be started" until cleared). `clear_job`
+  wipes the job directory and needs Manage access; ask before clearing a job you did not create. With EditRun only:
   change nothing on the failed job, `clone_job` it (copies parameters and input connection), `disconnect_jobs` the failed
   job from its downstream job, `connect_jobs` the clone, `queue_job` the clone. A failed job's parameters can still be edited
   before cloning.
