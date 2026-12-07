@@ -19,6 +19,6 @@ Edit rubrics in `graders/criteria.md.src`, then `python3 tools/split_rubrics.py`
 2026-12-07 (0.2.0, Relay backend + PIXEL_CALIBRATION): per skill cryoet-workflow 18/21, warptools-preprocess 24/30,
 relion-refine 27/32, m-refine 27/30, tomodrgn-run 17/19, teamtomo-preprocess 24/26, chimerax-figures 12/20 (15/20 before;
 skill unchanged, single-run noise). The 6 new cases (4 *-relay-*, 2 *calibrat*) scored 17/24; after fixing their fixture
-(neutral scope names, two scopes calibrated at the same nominal pixel) and one prompt, a re-run at 0bb0416 gave 20/28
+(neutral scope names, two scopes calibrated at the same nominal pixel) and one prompt, a re-run at 0bb0416 gave 15/24
 ($2.50) with items flipping between runs. Several new criteria bundle 2-3 behaviours: split them into single items and use
 --runs 3 before reading a single number.
