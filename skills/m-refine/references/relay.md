@@ -148,7 +148,8 @@ and against an external EMDB map of the same complex (EMD-12334, hand-checked), 
   moved only ~0.1-0.2% per MCore invocation (`Iterations` 9 moved it no faster than 3) and walked to +3.2% over 25 rounds,
   while the own FSC kept improving slowly; it flattened where the external-map scan below predicted (+3.2%). A voxel-size scan of the maps against the EMDB map (ChimeraX `fitmap` at a series of
   `volume voxelSize` values, starting from a correct global fit) put the nominal pixel ~3% too large, and M's map moved
-  toward that optimum as the correction grew. So: when `MagnificationCorrection`'s diagonal keeps drifting, calibrate the
+  toward that optimum as the correction grew. Independent check: the user's own calibration of the same microscope at
+  twice the magnification put the nominal pixel 2.7% large (0.67 -> 0.6521 A/px), in line with the 3.1-3.2% found here. So: when `MagnificationCorrection`'s diagonal keeps drifting, calibrate the
   pixel size (EMDB map or atomic model) and fix it upstream instead of spending dozens of rounds; report resolutions as
   nominal (the voxel label is unchanged) with the scale caveat. While the scale moves, the cross-FSC to an external map rises
   from the scale match itself: do not read that rise as resolution.
