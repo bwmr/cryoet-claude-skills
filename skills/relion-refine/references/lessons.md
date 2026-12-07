@@ -65,6 +65,15 @@ detail is in `worked-example-empiar10499.md`.
 - **Sampling.** `--healpix_order 2` (15 deg) global start; `--auto_local_healpix_order 3` for coarse/quick runs.
   Keeping a finer stage global multiplies cost ~8x per halving of the step - watch the log's OrientationalSampling.
   Offsets are in EXPORT pixels.
+- **`--sigma_ang` priors the INPUT angles from the first iteration** (+-3 sigma), so with picker or template-matching angles
+  every refinement stays local around them. If a finer re-export leaves the FSC unchanged, refine once without it (global
+  search): poses that still move < ~1 deg median with the same FSC curve mean the poses were right and the data is the
+  limit. Without a prior, keep the 1.875 deg step local (`--auto_local_healpix_order 4`): global there costs hours/iteration.
+- **Same physical box = same Fourier shells.** An identical number after re-exporting finer (same box in A) means the
+  earlier value was already the real limit, not that the re-export failed: the curves agree shell by shell to the old
+  Nyquist and the new one keeps some correlation beyond it (zero beyond it = upsampled images from binned averages).
+- **Flat FSC tail.** With the FSC hovering around 0.1-0.15 over 1-2 A, the refine's final resolution and the post-process
+  0.143 crossing can differ by ~1 A on the same mask: report the post-process number and say the tail is flat.
 - **`--solvent_correct_fsc`.** A solvent mask alone does not drive sampling: without the flag RELION refines against
   the unmasked FSC (often half the masked resolution). It is honoured on `--continue` (switch-on only).
   `refine_status.py` notes it when the optimiser has a mask but the flag is off.
