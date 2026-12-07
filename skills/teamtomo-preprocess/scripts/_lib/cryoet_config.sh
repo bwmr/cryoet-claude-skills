@@ -36,14 +36,25 @@ cryoet_backend() {
   esac
 }
 
-# cryoet_calibrated_pixel NOMINAL : print the site-calibrated pixel size (A/px) for a nominal one from PIXEL_CALIBRATION
-#   ("nominal:calibrated ..."; match within 0.5%). rc 1 = no calibration known for that pixel (use and report nominal).
+# cryoet_calibrated_pixel NOMINAL [MICROSCOPE] : site-calibrated pixel size (A/px) from PIXEL_CALIBRATION, whose entries
+#   are "MICROSCOPE:nominal:calibrated" (or "nominal:calibrated" = any microscope); nominal matched within 0.5%, names
+#   case-insensitive. A named microscope's entry wins over a generic one. rc 1 = none known (use and report nominal);
+#   rc 2 = no MICROSCOPE given and only microscope-specific entries match (ask which microscope; candidates on stderr).
 cryoet_calibrated_pixel() {
-  local nom="$1" pair n c
-  for pair in ${PIXEL_CALIBRATION:-}; do
-    n="${pair%%:*}"; c="${pair#*:}"
-    awk -v a="$nom" -v b="$n" 'BEGIN{d=(a-b)/b; if (d<0) d=-d; exit !(b>0 && d<=0.005)}' && { echo "$c"; return 0; }
+  local nom="$1" scope="${2:-}" e a b d s n c generic="" hits=""
+  for e in ${PIXEL_CALIBRATION:-}; do
+    IFS=: read -r a b d <<< "$e"
+    if [ -n "$d" ]; then s="$a"; n="$b"; c="$d"; else s=""; n="$a"; c="$b"; fi
+    awk -v x="$nom" -v y="$n" 'BEGIN{r=(x-y)/y; if (r<0) r=-r; exit !(y>0 && r<=0.005)}' 2>/dev/null || continue
+    if [ -z "$s" ]; then generic="$c"
+    elif [ -n "$scope" ] && [ "${s,,}" = "${scope,,}" ]; then echo "$c"; return 0
+    else hits="$hits $s=$c"; fi
   done
+  [ -n "$generic" ] && { echo "$generic"; return 0; }
+  if [ -z "$scope" ] && [ -n "$hits" ]; then
+    echo "cryoet-skills: pixel $nom is calibrated per microscope ($hits ); say which microscope the data came from" >&2
+    return 2
+  fi
   return 1
 }
 

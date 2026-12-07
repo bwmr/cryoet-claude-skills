@@ -63,15 +63,29 @@ def have(stage, cfg):
     }[stage]
 
 
-def calibrated_pixel(cfg, nominal, tol=0.005):
-    """Site-calibrated pixel size (A/px) for a nominal one from PIXEL_CALIBRATION ("nominal:calibrated ..."), or None."""
-    for pair in (cfg.get("PIXEL_CALIBRATION") or "").split():
+def calibrated_pixel(cfg, nominal, microscope=None, tol=0.005):
+    """Site-calibrated pixel size (A/px) from PIXEL_CALIBRATION entries "MICROSCOPE:nominal:calibrated" (or
+    "nominal:calibrated" = any microscope), or None if none is known. A named microscope's entry wins over a generic one.
+    Raises ValueError (listing the candidates) when no microscope is given and only microscope-specific entries match."""
+    generic, hits = None, []
+    for e in (cfg.get("PIXEL_CALIBRATION") or "").split():
+        f = e.split(":")
         try:
-            n, c = (float(x) for x in pair.split(":", 1))
-        except ValueError:
+            scope, n, c = (f[0], float(f[1]), float(f[2])) if len(f) == 3 else (None, float(f[0]), float(f[1]))
+        except (ValueError, IndexError):
             continue
-        if n > 0 and abs(float(nominal) - n) / n <= tol:
+        if n <= 0 or abs(float(nominal) - n) / n > tol:
+            continue
+        if scope is None:
+            generic = c
+        elif microscope and scope.lower() == microscope.lower():
             return c
+        else:
+            hits.append("%s=%g" % (scope, c))
+    if generic is not None:
+        return generic
+    if not microscope and hits:
+        raise ValueError("pixel %g is calibrated per microscope (%s); say which microscope" % (float(nominal), ", ".join(hits)))
     return None
 
 

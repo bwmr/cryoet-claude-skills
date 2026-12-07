@@ -52,10 +52,11 @@ JOLT_ENABLED="no"                 # TODO(after JOLT preprint): jolt-picker skill
 
 ## --- Microscope fallback ---------------------------------------------------
 MICROSCOPE_CS_MM=""               # used only when Cs cannot be read from the data (Warp XML / STAR) or a flag
-PIXEL_CALIBRATION=""               # this site's pixel-size calibration: space-separated nominal:calibrated detector pixel
-                                  # sizes in A/px, one per magnification (e.g. "1.06:1.043 2.12:2.087"). Skills look up the
-                                  # data's nominal pixel (match within 0.5%) and offer/report the calibrated value; empty = none
-                                  # known (results are reported in nominal units). Site data, never put it in a skill
+PIXEL_CALIBRATION=""               # this site's pixel-size calibrations, space-separated "MICROSCOPE:nominal:calibrated" in
+                                  # A/px, one per microscope and magnification (e.g. "KriosA:1.06:1.043 KriosA:2.12:2.087
+                                  # GlaciosB:1.19:1.204"); "nominal:calibrated" applies to any microscope. Skills ask which
+                                  # microscope a dataset came from and look up its nominal pixel (match within 0.5%); empty =
+                                  # none known (results are reported in nominal units). Site data, never put it in a skill
 
 ## --- Preferences ------------------------------------------------------------
 TOMODRGN_KMEANS="50 100"          # k values for tomodrgn analyze

@@ -76,7 +76,7 @@ config keeps only the server's name and a queue id.
 3. Ask E1-E5 and F1-F2 (target, particles - picking is not covered -, reference, how far, test subset, budget,
    approval style). Offer only stages that `check_config.sh` marks ok.
 4. Record: `python3 $S/_lib/project_state.py init <PROJECT> --dataset <name> --angpix .. --kv .. --cs .. --amp ..
-   --dose_per_tilt ..`, then `set <PROJECT> intake '<json of all answers>'` and `set <PROJECT> plan '<json>'`.
+   --dose_per_tilt .. [--microscope <name>]` (the microscope the data came from: it keys `PIXEL_CALIBRATION`), then `set <PROJECT> intake '<json of all answers>'` and `set <PROJECT> plan '<json>'`.
 5. Summarise the plan back in one table (stage, inputs, compute, the decision gates G1-G6 it will stop at) and get
    an explicit yes before the first submission.
 

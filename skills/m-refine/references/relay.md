@@ -149,9 +149,10 @@ and against an external EMDB map of the same complex (EMD-12334, hand-checked), 
   few percent, while the own FSC kept improving slowly. A voxel-size scan of the maps against the EMDB map (ChimeraX
   `fitmap` at a series of `volume voxelSize` values, starting from a correct global fit) predicted the same scale, and M's
   map moved toward that optimum as the correction grew. So: when `MagnificationCorrection`'s diagonal keeps drifting, check
-  the site calibration (`cryoet_calibrated_pixel <nominal pixel>`, config `PIXEL_CALIBRATION`). With one, compare it with
+  the site calibration (`cryoet_calibrated_pixel <nominal pixel> <microscope>`, microscope from the project record's
+  `acquisition.microscope`, config `PIXEL_CALIBRATION`). With one, compare it with
   the drift and offer to reprocess at the calibrated pixel size; without one, calibrate (EMDB map or atomic model) and ask
-  the user to record the result in `PIXEL_CALIBRATION` (site data: never in the skill) instead of spending dozens of rounds.
+  the user to record the result in `PIXEL_CALIBRATION` as `<microscope>:<nominal>:<calibrated>` (site data: never in the skill) instead of spending dozens of rounds.
   Report resolutions as nominal (the voxel label is unchanged) with the scale caveat. While the scale moves, the cross-FSC to an external map rises
   from the scale match itself: do not read that rise as resolution.
 - Final number: relion-refine `postprocess.sbatch` on `<J>/species/<sp>/<sp>_half{1,2}.mrc` with the RELION soft mask

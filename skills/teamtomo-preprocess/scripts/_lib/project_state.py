@@ -2,7 +2,7 @@
 """project_state.py -- the per-project handoff record shared by all cryoet-skills stages (stdlib, Python 3.6+).
 
 The record lives at <PROJECT>/cryoet_project.json. Stages read what upstream stages produced and append what they made.
-    project_state.py init  PROJECT --dataset NAME [--angpix 1.7 --kv 300 --cs 2.7 --amp 0.07 --dose_per_tilt 3.2]
+    project_state.py init  PROJECT --dataset NAME [--angpix 1.7 --kv 300 --cs 2.7 --amp 0.07 --dose_per_tilt 3.2 --microscope NAME]
     project_state.py get   PROJECT [dotted.key]                 # whole record or one value (JSON)
     project_state.py set   PROJECT dotted.key VALUE             # VALUE parsed as JSON if possible, else string
     project_state.py add   PROJECT list.key '{"json": "object"}' # append to a list (e.g. refinements)
@@ -52,6 +52,7 @@ def main():
     sp = ap.add_subparsers(dest="cmd")
     i = sp.add_parser("init"); i.add_argument("project"); i.add_argument("--dataset", required=True)
     for k in ("angpix", "kv", "cs", "amp", "dose_per_tilt"): i.add_argument("--" + k, type=float)
+    i.add_argument("--microscope", help="microscope name (key of PIXEL_CALIBRATION entries)")
     g = sp.add_parser("get"); g.add_argument("project"); g.add_argument("key", nargs="?")
     s = sp.add_parser("set"); s.add_argument("project"); s.add_argument("key"); s.add_argument("value")
     a_ = sp.add_parser("add"); a_.add_argument("project"); a_.add_argument("key"); a_.add_argument("value")
@@ -61,6 +62,7 @@ def main():
         if os.path.exists(path(a.project)): sys.exit("%s exists; use set/add" % path(a.project))
         os.makedirs(a.project, exist_ok=True)
         acq = {k: getattr(a, k) for k in ("angpix", "kv", "cs", "amp", "dose_per_tilt") if getattr(a, k) is not None}
+        if a.microscope: acq["microscope"] = a.microscope
         save(a.project, {"schema": 1, "dataset": a.dataset, "project": os.path.abspath(a.project),
                          "acquisition": acq, "stages": {}, "decisions": [], "particle_sets": [], "refinements": [],
                          "maps": []})

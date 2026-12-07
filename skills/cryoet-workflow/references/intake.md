@@ -20,7 +20,7 @@ Source: `python3 $S/detect_env.py --json`. Write with `python3 $S/setup_config.p
 | A5 | Max walltime and max GPUs per job you may use? Memory of one GPU node? | confirm: partition limits from `sinfo` | `SLURM_MAX_WALLTIME`, `SLURM_MAX_GPUS_PER_JOB`, `SLURM_NODE_MEM_GB` |
 | A6 | Node-local scratch for RELION/M (path, roughly how big)? | ask (default `/tmp`) | `SCRATCH_ROOT` |
 | A7 | Any site rules to respect (message of the day, login-node limits, quota file)? | ask; read what they point to | `SITE_NOTES_FILE` |
-| A8 | Calibrated pixel sizes of your microscope (nominal -> calibrated, per magnification), if measured? | ask; "not calibrated" is fine (results are then reported in nominal units) | `PIXEL_CALIBRATION` |
+| A8 | Calibrated pixel sizes of your microscope(s): per microscope name and magnification, nominal -> calibrated, if measured? | ask; "not calibrated" is fine (results are then reported in nominal units); one site may have several microscopes | `PIXEL_CALIBRATION` (`MICROSCOPE:nominal:calibrated ...`) |
 | B1 | Python with numpy/scipy/mrcfile/matplotlib for helper scripts (exactly these four; the skills ship their own STAR reader, so no starfile/pandas) | auto: first env that imports them | `CRYOET_PYTHON` |
 | B2 | How is WarpTools 2.0 (incl. MTools/MCore) put on PATH here? (env script, `module:`, `conda:`) | confirm / ask | `WARP_ENV_SCRIPT` |
 | B3 | IMOD (for etomo aligners)? AreTomo3? | auto if on PATH, else ask | `IMOD_DIR`, `ARETOMO3_BIN` |
