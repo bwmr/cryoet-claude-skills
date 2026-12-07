@@ -23,7 +23,6 @@ Behaviour below was read from, or confirmed against, the Warp 2.0 source; re-che
 - **Shared-term overfitting** shows as own-FSC up, cross-FSC down (and sometimes fscrand rising). Revert.
 - **Cross-FSC** must use the unfiltered half-map average and the same reference file for a whole series of rounds
   (iter 0 included); an unsharpened map is the better reference (a sharpened map works but reads lower).
-  <!-- NEEDS AUTHOR REVIEW: rule change below proposed from one end-to-end test; original author to approve. -->
 - **The RELION map is not an independent guard beyond its own resolution.** `run_class001.mrc` comes from the same
   particles and poses as M's half-maps, so above the RELION resolution its cross-FSC is shared noise: inflated at
   iter 0 and falling as soon as M moves poses - a real gain then reads as overfitting. Symptom: own-FSC up, both

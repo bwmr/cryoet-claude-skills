@@ -160,8 +160,6 @@ Monitoring: show the env file and the submit line, submit, record job ids; poll 
   for iter 0 and every round) not down (ideally up). Own up with cross down = overfitting: revert. Own up with cross
   flat = unproven: prefer the simpler model unless the next round confirms it. Use M's unfiltered half-maps (never
   `*_filt.mrc`, which is low-passed at M's own resolution).
-  <!-- NEEDS AUTHOR REVIEW: the guard-map choice below (external map preferred; RELION map only below its resolution)
-  is a rule change proposed from one end-to-end test and must be approved by the original author. -->
   **Which guard map.** RELION's `run_class001.mrc` is NOT independent beyond its own resolution: it is built from the
   same particles and poses, so its cross-FSC there is shared noise - high at iter 0, falling as soon as M moves poses,
   which flags a real gain as overfitting. Symptom: own-FSC and both half-maps improve, cross-FSC vs RELION drops at
