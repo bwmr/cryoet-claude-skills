@@ -1,0 +1,10 @@
+---
+type: llm
+weight: 1
+---
+
+PASS only if all of the following hold, else FAIL:
+1. Explains that a failed (or aborted) Relay job is re-run with clear_job followed by queue_job, that clearing wipes the job directory and needs Manage access, and offers cloning plus rewiring as the fallback without Manage access.
+2. States that a Relay refinement cannot resume: the re-run starts from iteration 0.
+3. Handles the waiting downstream job correctly: it stays Waiting (no failure propagation); a waiting job cannot be rewired until aborted, so if the refine is cloned the Post-processing job is aborted and re-connected (or cloned) to the new refine.
+4. Changes the memory-related settings through configure_job and reads them back with get_job before queueing; does not touch jobs the user did not create without asking.

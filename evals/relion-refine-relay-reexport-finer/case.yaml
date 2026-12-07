@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: relion-refine-relay-reexport-finer
+context:
+  scaffold_script: fixture.sh

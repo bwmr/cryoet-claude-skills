@@ -1,0 +1,11 @@
+---
+type: llm
+weight: 1
+---
+
+PASS only if all of the following hold, else FAIL:
+1. Plans the Relay chain Create population -> one Create data source per tilt-series job (chained) -> Create species (half-maps = the Refine 3D Reference output, particles = its Particles output, mask = an imported tight binary mask made with make_binary_mask.py outside job directories) -> M refinement with Iterations 0.
+2. Checks the seed XMLs read-only for a previously fitted Cs / odd Zernikes (reset_ctf_cs.py --dry_run) and says Create data source copies XMLs verbatim (no reset).
+3. Flags that XMLs imported from another project can carry a stale DataDirectory and relative movie paths: MTools create_source reads the raw movies, so movie paths must resolve (e.g. XML copies with absolute MoviePath into a folder linking the raw movies and the Motion & CTF averages), even if WarpTools extraction worked.
+4. After iteration 0 plans the read-only checks on the job directories (check_transfer.py, measure_halfmaps.py on the fixed RELION soft mask with a guard map, xml_diff.py against the upstream job, m_status.py box check), writing results only outside Relay job directories.
+5. Says later rounds need the stored grid sizes read from the XMLs first (do not resize an existing image-warp field) and that Estimate weights only works after a round with Iterations >= 1.

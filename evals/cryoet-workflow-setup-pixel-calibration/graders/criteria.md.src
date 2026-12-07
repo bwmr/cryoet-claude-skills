@@ -1,0 +1,9 @@
+---
+type: llm
+weight: 1
+---
+
+PASS only if all of the following hold, else FAIL:
+1. Points to the per-user/site config (~/.config/cryoet-skills/config.sh) key PIXEL_CALIBRATION, not to editing any skill file.
+2. Gives the format: space-separated MICROSCOPE:nominal:calibrated entries in A/px, one per microscope and magnification (a nominal:calibrated entry without a name applies to any microscope).
+3. Explains that skills ask which microscope a dataset came from and look up its nominal pixel (refusing to guess when only another microscope's entry matches), and that without an entry results are reported in nominal units.

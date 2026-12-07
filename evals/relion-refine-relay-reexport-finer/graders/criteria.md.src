@@ -1,0 +1,11 @@
+---
+type: llm
+weight: 1
+---
+
+PASS only if all of the following hold, else FAIL:
+1. Recognises the result as the Nyquist limit (not a measurement) and plans a finer re-export, checking first that the averages exist at or below the new pixel size.
+2. Keeps the physical box (e.g. 4.2 A/px at box 128 for 5.6 A/px at box 96) and plans ONE Extract job per tilt-series job (the TiltSeries input takes a single job), with Positions taken from the Refine 3D job's Particles output (refined centres).
+3. Puts the reference and mask on the new grid: either connects the previous refinement's Reference with AutoResizeReference true, or resamples it (prep_reference.py, outside Relay job directories) and imports it; the mask is resampled and imported; sets InitialLowPass to at least the half-map join resolution (about 40 A), not finer, because the map came from both halves.
+4. Plans a Post-processing job with CalibratedPixelSize = the new pixel size, and checks per-tomogram particle counts and duplicates on the new extracts before refining.
+5. Builds and reads back the whole chain and offers to queue it at once (Relay starts jobs when their inputs are ready), without queueing anything now.
