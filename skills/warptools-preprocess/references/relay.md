@@ -171,6 +171,12 @@ by job id and port, not by directory: keep the ids.
   name. If the coordinates carry a suffix the raw MDOC lacks (e.g. `_st`), copy the MDOC into your test directory under the
   name the coordinates use and keep the frames as symlinks; ts_import finds the frames from the MDOC's `SubFramePath`.
   Verify the frame lists are identical before trusting the mapping.
+- **No dots in the space root's folder name.** With the space at `.../E_coli/SW-5-20-1_1.5xMIC`, Extract particles
+  (`ts_export_particles`) wrote every path in `particles.star`, `particles_tomograms.star` and the optimisation set with a
+  spurious `SW-5-20-1_1.5xMIC/` prefix (relative to the PARENT of the space root), and the next RELION job died with
+  `MetaDataTable::read: File SW-5-20-1_1.5xMIC/<id>/particles.star does not exist`. Renaming the folder to
+  `SW-5-20-1_1-5xMIC` and re-running (clone) gave correct `<id>/particles.star` paths. Check a fresh Extract output's
+  `particles_optimisation_set.star`: its paths must start with the job id. Ask the user before naming or renaming a space root.
 - **Import Warp metadata "46 metadata files match no tilt series"**: harmless when the folder holds more series than your
   subset; the line that matters is `Replaced metadata for N of N tilt series`, near the TOP of the log.
 - **QC works on Relay job directories**: `qc_summary.py <space root>/<job id> --cs <Cs>` on the CTF or Reconstruct job
