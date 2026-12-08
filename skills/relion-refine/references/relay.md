@@ -59,6 +59,11 @@ and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`)
   `$SCRATCH_ROOT/relay_p<project>s<space>_j<jobId>`, created (`mkdir -p`) before queueing. Never give two jobs the same
   path: RELION wipes `<UseScratch>/relion_volatile` when a job starts, so a second job deletes the first one's staged
   particles mid-run. Remove the directory after the job finishes if RELION left it (it cleans up only on success).
+- **No GPU for 3D classification without alignment.** With `DoAlignment` false and `UseBlush` false RELION does no
+  GPU work: set `UseGpu` and `UseGpuWorkers` false so the job goes to a CPU partition (shorter wait, no idle GPU) and
+  give it CPU ranks/threads instead. Blush regularisation needs a GPU even without alignment.
+- **`clear_job` also clears the job's notes** (alias kept): re-set them with `update_job_info` after a clear.
+  An Aborted job can be reconfigured before the clear; clear right after abort may be refused until staging stops.
 - **Resources:** `NProcesses` (MPI ranks; odd, >= 3: GPUs + 1), `NThreads` (per rank), `MemoryPerWorker` GB with total
   `(NProcesses - 1) * MemoryPerWorker`. Relay requests `NProcesses * NThreads` CPU cores, and that must not exceed the
   queue's core count (the `CPU cores: N` line in the header of any rendered `submit.sh` of that queue): seen on a
