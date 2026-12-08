@@ -93,7 +93,10 @@ Resources: `NGpus` (ask the user, within what the queue offers), `PerDevice` (de
 (Relay runs the job itself on this host, fixed cores/memory/GPUs, strict FIFO admission) or an external scheduler such
 as Slurm. `list_queues` shows only `local` or `cluster`, so the skill just uses the queue id and never assumes a
 scheduler. Keep `UseWorkerPool` off: a Managed queue cannot serve a pool, and a Slurm worker fleet is something the user
-asks for explicitly. Keep `NGpus` within what the queue has; a request above it waits in the queue rather than failing.
+asks for explicitly. Keep every request within the queue's capacity (the `CPU cores / Memory (GB) / GPUs` header line of
+a rendered `submit.sh`): on a Managed queue a request above it does NOT wait, the job is `Failed` at staging with no
+`std.out`/`std.err` and the reason only in `<job dir>/.relay/error.txt` (`... exceeds queue capacity ...`; seen for
+cores, a RELION refine asking 18 of 16). Requests within capacity wait their turn (FIFO) as usual.
 
 ## 4. Parameters: direct question -> Relay field
 

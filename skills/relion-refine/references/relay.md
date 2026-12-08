@@ -55,7 +55,9 @@ and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`)
   uses every GPU the job can see; `NGpus` is only the queue request. Preread goes in `AdditionalArguments`
   (`--preread_images`) and then `UseScratch` must be EMPTY (never both).
 - **Resources:** `NProcesses` (MPI ranks; odd, >= 3: GPUs + 1), `NThreads` (per rank), `MemoryPerWorker` GB with total
-  `(NProcesses - 1) * MemoryPerWorker`. Leave `UseWorkerPool` off (it replaces MPI with `relion_refine_pool` on an external
+  `(NProcesses - 1) * MemoryPerWorker`. Relay requests `NProcesses * NThreads` CPU cores, and that must not exceed the
+  queue's core count (the `CPU cores: N` line in the header of any rendered `submit.sh` of that queue): seen on a
+  16-core Managed queue, `NProcesses` 3 x `NThreads` 6 = 18 was rejected at staging (`Failed`, see step 8); 3 x 5 ran. Leave `UseWorkerPool` off (it replaces MPI with `relion_refine_pool` on an external
   scheduler; the user asks for that explicitly).
 - **Offset units are export PIXELS** (current Relay labels them px; older builds said Angstrom. Verified: `OffsetRange` 5, `OffsetSampling` 1 ->
   `--offset_range 5 --offset_step 2`, and RELION's `run_sampling.star` stored `_rlnOffsetRangeOriginal` = 5 x and
@@ -101,7 +103,9 @@ and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`)
 6. **Memory.** `"$CRYOET_PYTHON" "${CLAUDE_SKILL_DIR}/scripts/estimate_ram.py" --star <particles_abspath-style STAR> --gpus G
    --node-ram-gb <queue node RAM>` picks preread vs scratch: preread = `AdditionalArguments --preread_images` and empty
    `UseScratch`; scratch = `UseScratch` set to node-local disk. Set `MemoryPerWorker` so that `(NProcesses - 1) *
-   MemoryPerWorker` is the estimate. A Managed queue has fixed capacity; a request above it waits.
+   MemoryPerWorker` is the estimate. A Managed queue has fixed capacity, and a request ABOVE it does not wait: the job goes
+   to `Failed` at staging (cores verified; memory/GPUs assumed the same). Check cores = `NProcesses * NThreads` and memory
+   against the queue before queueing.
 7. **Refine.** Create Refine 3D: `Particles` <- dedup (or extract), `Reference`, `Mask`; set the fields from "Always
    ask" and section 2 (`MaskDiameter` = particle diameter, `Symmetry`, `HealpixOrder` 3, `OffsetRange` 5, `OffsetSampling` 1,
    `LocalSearchesFrom` 4-5, `DoCtfCorrection` true, `InitialLowPass`, `UseBlush` false unless asked, `NGpus`, `NProcesses`
@@ -116,6 +120,14 @@ and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`)
    (not `stdout`), the rendered script is `submit.sh`, and Relay's own files (`log_itNNNN.txt`, `error.txt`,
    `staging.txt`, plots) are in `<job dir>/.relay/`. A shell watcher for a long refine waits on `SUCCESS` and on the
    `relion_refine_mpi ... --pipeline_control <jobId>` process disappearing (crash); `get_job_stdout` reads `std.out`.
+   **A job Relay rejects before launch leaves no trace where a watcher usually looks**: status `Failed`, no `std.out` /
+   `std.err`, `get_job_stderr` and `get_job_log` return `exists: false`; the only reason is in `<job dir>/.relay/error.txt`
+   (e.g. `The request ResourceVector { Cores = 18, ... } exceeds queue capacity ResourceVector { Cores = 16, ... }`). A
+   watcher that waits for `SUCCESS` or for errors in `std.err` then sleeps forever (seen: GPUs idle for 3 h). Read
+   `get_job` once a minute or so after queueing (`Running` = admitted), and in a shell watcher treat a non-empty
+   `.relay/error.txt` WITHOUT a `std.out` as failed. Not with one: while the job runs, `error.txt` mirrors `std.err`
+   (RELION's harmless `unknown label: rlnLCCmax` and `relion-4 definition of projection matrices` warnings). To re-run,
+   clone the failed job, fix the resource fields, queue the clone (failure recipe in warptools-preprocess `relay.md`).
 9. **Measure.** Create Post-processing: `Map` <- the refine's `Reference` port (it needs the half-maps), `Mask`, and
    `CalibratedPixelSize` = the true export pixel size from the optics table (not the half-map header, which RELION rounds;
    -1 would use the header). If the data were processed at a nominal pixel size and the site has a calibration
