@@ -168,16 +168,25 @@ Monitoring: show the env file and the submit line, submit, record job ids; poll 
   `GUARD_REF_KIND=external`), or a held-out-particle reconstruction. Without one, use the RELION map with
   `GUARD_REF_KIND=relion RELION_RES=<A>`: only resolutions coarser than RELION_RES are scored and a caveat is printed.
   Switching guard maps mid-series: re-measure the iter-0 round on the new map first (`measure_halfmaps.py`).
+  Without ChimeraX, `scripts/fit_guard.py` fits an EMDB map onto the half-map grid in both hands (job, not login node);
+  its docstring says when to reject an EMDB map (scale far off) and how to cut a subunit guard from a complex map.
 - **Box exactly 128 px = silent no-op.** Every series logs "Final score: 0", nothing is refined, the job "succeeds".
   `m_status.py` predicts the box (species box x 2 x pixel / GlobalResolution, even); `mcore_round.sbatch` refuses 128.
   Fix: nudge the species GlobalResolution so the box is 126 or 130 (user's OK).
+- **One pixel size for every species in a population.** With mixed species pixel sizes MCore has rebuilt one species at
+  the other's pixel size (map scaled by the pixel ratio, ~0 cross-FSC to its RELION map, transfer check still passing).
+  Create all species at one pixel size (`--angpix_resample`), usually the finest; `m_status.py` refuses mixed sizes.
+  Compare particle sets of different exports in A, never in pixels (references/lessons.md).
 - **Which terms to stage when.** Geometry first (stage angles + image warp + volume warp, poses if the set is dense),
   then per-tilt defocus (`--ctf_defocus`) once the species is finer than `--ctf_minresolution` (default 8 A - above it
   the whole CTF block is silently skipped), then tilt movies, then magnification, then 3rd-order Zernike; weights last.
   One new term group per round, each judged on its own.
 - **Keep the grid size.** `--refine_imagewarp WxH` / `--refine_volumewarp XxYxZxT` RESAMPLES an existing field to the
   requested size; a different size destroys the inherited deformation. Repeat the stored size every round (xml_diff
-  fails the round on a lossy resize unless `ALLOW_RESIZE=1`). Choose the first grid with the detector's aspect ratio.
+  fails the round on a lossy resize unless `ALLOW_RESIZE=1`). Choose the first grids by ORIENTATION: the image-warp grid (W x H) follows the raw tilt images
+  (acquisition frame), the volume-warp grid (X x Y) follows the tomogram. With a tilt axis near 90 deg these are
+  rotated against each other, so the two grids need OPPOSITE aspect ratios (e.g. 5760x4092 frames -> image warp 6x4,
+  4092x5760 tomogram -> volume warp 6x8x2x10). Check frame dimensions and `<AxisAngle>` in the XML before choosing.
 - **Particle density decides.** Particles per tilt series predicts whether NEW shared terms can be fitted: several
   hundred/TS refine well; well under ~150/TS, refinement from that set alone tends to hurt. Then use iter 0 (M as a
   reconstructor), geometry only without `--refine_particles`, or a dense companion species that carries the geometry

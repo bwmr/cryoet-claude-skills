@@ -7,6 +7,7 @@ refinement box (box-128 check), and optionally save + measure this round's half-
               [--relion-res A]] [--min-per-ts 150]
 
 * Species are read from the .population file (removed species stay on disk - never infer them from folders).
+* All active species must share one PixelSize; mixed pixel sizes are refused (exit 2, see lessons.md).
 * Refinement box ~= species box x 2 x PixelSize / GlobalResolution, rounded to even (Species.cs in the Warp 2.0 source;
   re-check the formula after a Warp upgrade). Exactly 128 px -> every series logs "Final score: 0", nothing is refined,
   and the round still reports success (126/130 work). Workaround: nudge the species' GlobalResolution so the box lands
@@ -75,6 +76,14 @@ def main(argv=None):
     popdir = os.path.dirname(os.path.abspath(a.population))
     root = ET.parse(a.population).getroot()
     specs = [os.path.join(popdir, s.get("Path")) for s in root.iter("Species") if s.get("Path")]
+    apix_by = {species_params(s).get("Name"): species_params(s).get("PixelSize") for s in specs}
+    if len({round(float(v), 4) for v in apix_by.values() if v}) > 1:
+        print("ERROR species pixel sizes differ: %s. MCore has reconstructed a species at ANOTHER species' pixel size"
+              " in such a population (map scaled by the pixel ratio, near-zero cross-FSC to its RELION map although"
+              " check_transfer passes). Re-create the species with one common pixel size (--angpix_resample /"
+              " Relay AngPixResample), usually the finest." % ", ".join("%s %s A" % kv for kv in sorted(apix_by.items())),
+              file=sys.stderr)
+        return 2
     if a.species:
         specs = [s for s in specs if species_params(s).get("Name") == a.species]
     if not specs:

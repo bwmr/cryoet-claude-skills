@@ -38,6 +38,19 @@ Behaviour below was read from, or confirmed against, the Warp 2.0 source; re-che
   the start of its `.tomostar`; after a rewrite every series falls below `--min_particles` and is skipped - a very fast
   round with no "Final score" lines.
 - **Box exactly 128 px** - silent no-op (see SKILL.md).
+- **One pixel size for all species in a population (seen once, Warp 2.0 / Relay).** Two species at different pixel
+  sizes (one created at the coarser export pixel, one at a finer one) ran fine, but MCore iter 0 rebuilt the coarser
+  species at the finer species' pixel size: its map came out magnified by the pixel ratio while the header kept the
+  coarse pixel size. Symptom: that species measures several A worse than its RELION map on the same mask, its cross-FSC
+  to the RELION map is ~0 even at 20 A, its own half-maps still agree at low resolution, and `check_transfer.py`
+  passes; the other species looks normal, and the same species alone in a population is fine. Check: `m_status.py`
+  refuses a population whose species pixel sizes differ; to confirm on a finished round, rescale the map by the pixel
+  ratio and correlate it with the RELION map (~0.95 after rescaling vs ~0.3-0.45 before). Fix: create every species
+  at one pixel size (`--angpix_resample`, Relay `AngPixResample`), usually the finest, then run iter 0 again.
+- **Compare particle sets in A, not pixels.** Two exports of the same tomograms at different pixel sizes have
+  `_rlnCoordinate*` in different units (each set's `_rlnTomoTiltSeriesPixelSize` for WarpTools exports). Convert with
+  `coord * pixel - origin_A` before deduplicating or checking overlap between species: comparing raw pixels makes the
+  overlap look much smaller (or larger) than it is. Put particles that belong to the same complex in only one species.
 - **Runtime/memory**: `--perdevice` > 1 needs spare VRAM (fine on 80 GB cards at moderate boxes); host RAM of a few
   hundred GB is normal. Tilt movies and magnification are the slow terms.
 - **Logs**: refine-log names differ between builds (e.g. `000000-refine-<series>.log`); a too-specific glob finds
@@ -73,3 +86,9 @@ Behaviour below was read from, or confirmed against, the Warp 2.0 source; re-che
   where it is clearly above noise (`measure_halfmaps.py` skips samples < 0.05 before and after).
 - **OPEN**: do series skipped by `--min_particles` still contribute to the reconstruction? The source skips only the
   refinement step for them (TiltSeries.MPARefinement.cs); the reconstruction path is unverified. Check before relying.
+
+- **Image-warp and volume-warp grids live in different frames.** `--refine_imagewarp WxH` is laid over the raw tilt
+  image (acquisition orientation, `GridMovementX Width x Height`), `--refine_volumewarp XxYxZxT` over the tomogram.
+  With a tilt axis near 90 deg (here 86.6 deg, 5760x4092 frames -> 4092x5760 tomograms) the aspects are opposite:
+  image warp 6x4, volume warp 6x8. A 4x6 image grid on those frames was a portrait grid on landscape images (it
+  still matched 3x3 in round 1, but is not the intended test). Read the frame size and `<AxisAngle>` first.

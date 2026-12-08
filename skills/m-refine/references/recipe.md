@@ -18,7 +18,9 @@ parameters were also refined. At the beginning of iteration 4, reference-based t
 | optional | `WEIGHTS="--resolve_items"` or `"--resolve_frames"` (EstimateWeights), then MCore | auto-added weight terms |
 
 Stage angles stand in for the paper's "global movement and rotation". Grid sizes: image warp roughly matching the
-detector aspect (e.g. 5x5 square, 6x4 landscape); volume warp 8x8x2x10 as in the paper. Introduce a grid once
+aspect of the RAW tilt images (e.g. 5x5 square, 6x4 landscape); volume warp 8x8x2x10 as in the paper, or shaped to
+the TOMOGRAM's X:Y. The image grid lives in the acquisition frame and the volume grid in the tomogram frame: with the
+tilt axis near 90 deg a landscape detector gives a portrait tomogram, so the two grids get OPPOSITE aspect ratios. Introduce a grid once
 (`FIRST_ITER_FRACTION=0.7` helps the first round), then repeat the SAME sizes on every later round.
 `--ctf_cs` is rarely needed (Cs is also a proxy for pixel size) and is what contaminates seed folders: avoid it unless
 the pixel size is in doubt. Stop when a round gains a few hundredths of an A on the RELION mask.

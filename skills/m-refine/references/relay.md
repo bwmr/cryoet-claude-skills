@@ -23,8 +23,18 @@ source (`Refund/Jobs/M/*`); items marked UNTESTED have not run on a real Relay j
   reserved GPUs, so `NGpus` is the GPU count. `PerDevice` (default 1) = workers per GPU.
 - **Read every M refinement back with `get_job` right before `queue_job`**, including after `clone_job`. Relay builds
   before 2026-12-03 did not save `RefineVolumeWarp`, `RefineTiltMovies`, `RefineDoming`, `CtfZernike2`, `CtfZernike4`
-  (lost on clone/restart, grids kept); on such a build set them again after every clone. Record each round's toggles
+  (lost on clone/restart, grids kept); on such a build set them again after every clone. Seen again on 2026-12-08 (`RefineVolumeWarp` true -> false on
+  clone): treat every boolean as unreliable after `clone_job` and set the term toggles explicitly in `configure_job`. Record each round's toggles
   and grids in the project record either way.
+- **Queues by expected runtime.** Relay queues are usually named by their time limit; pick the shortest one that fits
+  (Create mask / species / data source, Import particle positions, Estimate weights, M it0 and geometry rounds of a
+  few 10k particles typically fit 1 h; look up earlier jobs' runtimes, e.g. `sacct` job name `relay-<jobId>`). Long
+  queues start much later.
+- **Re-running a parent does not need the children reset.** Queued (Waiting) children pick up the parent's new
+  outputs when it finishes; leave them queued (never abort/clear them just because a parent failed or is re-run).
+  `clear_job` is refused while any dependent is queued, and a Waiting job cannot be rewired or reconfigured.
+- **Label experiments.** Put what a branch varies (grid, toggles, particle set) in the job's alias/notes, not the
+  default "Clone of J..". Where the tools cannot set notes, give the user a per-job table to paste.
 - **No Cs reset.** Create data source copies the tilt-series XMLs verbatim. For XMLs that an earlier M run refined,
   make the reset copy first (step 1).
 - **Species from RELION only.** Create species always uses `--particles_relion`; `--particles_m` (keeping M's pose
@@ -81,6 +91,15 @@ M refinement fields -> MCore flags (Relay names on the left; same meaning as rec
    species -> M refinement with `Iterations` 0, alias `it0`; build and read back all of them, then queue them together
    (Relay starts each when its inputs are ready). Later rounds are queued one at a time, after judging the previous one. Before queueing the species, check the particle count per
    tilt series (`run_data.star`) against `M_MIN_PTCL_PER_TS` and recommend a schedule (recipe.md "Choosing a schedule").
+   **Several species** (e.g. a complex and a subunit from different refinements): set the SAME `AngPixResample` on
+   every Create species (usually the finest export pixel) - with mixed pixel sizes MCore rebuilt one species at the
+   other's pixel size (lessons.md); `m_status.py` on the it0 population refuses mixed sizes. A particle subset prepared
+   outside Relay (e.g. removing particles already in another species, compared in A) comes back through **Import
+   particle positions** (in-process, light queue; it copies the STAR with every column, poses and shifts included; the
+   path must be one Relay's host can read). Set its `PixelSize` to the coordinates' pixel size
+   (`_rlnTomoTiltSeriesPixelSize` for WarpTools exports): without it the job takes the first pixel size it finds in
+   the STAR, which can be `_rlnDetectorPixelSize` left over from template matching. ("Import particles" is a
+   different job type that may need tools the Relay host lacks.)
    After it0: section 3 checks (transfer, iter-0 measurement). A large gap to the RELION number is a transfer problem:
    stop and look.
 4. **Rounds.** Each round = a new M refinement whose `Population` input is the previous round's output (clone the
@@ -159,6 +178,21 @@ and against an external EMDB map of the same complex (EMD-12334, hand-checked), 
   resampled onto the species box (`prep_reference.py --mask --box <species box>`), `ADHOC_BFAC` and `MTF` as in the RELION
   Post-processing job (near 10 A the auto B-factor fit has no range). Tilt-movie refinement was not tried in Relay: it
   works on movie-level files that sit outside the population copy, so isolation does not cover it.
+
+### Second live run (ribosome 70S + 50S as two species, ~15k + ~5k particles, 52 series, 2.83 A/px)
+
+- Two species from different exports: Create species at the SAME `AngPixResample` (see lessons.md); the 50S set had
+  50S particles that were really 70S removed beforehand (overlap within 50 A, compared in A).
+- it0 7.6 min, geometry rounds (stage angles + image warp + poses, 3 iterations) 14-26 min on 2 GPUs: 1 h queue.
+  it0 70S 8.91 A vs RELION 8.48 (same mask), r1 7.82 A; 50S 11.44 -> 11.40.
+- The XMLs carried a 3x3 image-warp field from local tilt alignment. Resampling it to a FINER grid (4x6) in r1 measured
+  like keeping 3x3; resampling to a COARSER grid (2x3) lost ~0.5 A (70S) / 1 A (50S) and the external guard fell:
+  coarsening destroys the inherited field, refining it is tolerated. Mind orientation (lessons.md: image vs volume grid).
+- EMDB guard maps fitted with `scripts/fit_guard.py`; one candidate rejected for a ~11% scale mismatch (docstring).
+- `CUFFT_INTERNAL_ERROR` in M's std.err about a second before the final writes is benign when the job finishes and
+  the half-maps are written.
+- A Create mask with a fixed threshold taken from another map's scale gave an EMPTY mask: check every binary mask's
+  volume against the expected one (`make_binary_mask.py --mw-kda`) before Create species.
 
 ## 5. Record
 
