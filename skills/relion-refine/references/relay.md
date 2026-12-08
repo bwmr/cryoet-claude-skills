@@ -20,7 +20,7 @@ tomography (particle series, `--ios`) only.
 | mask | Create mask / Import mask | `relion_mask_create` / copy | heavy (CPU) / light | `BinarizationThreshold`, `ExtendMaskBy`, `SoftEdgeWidth` |
 | refine | 3D refinement | `mpirun -n NProcesses relion_refine_mpi` | heavy (GPU) | in `Particles` (several jobs allowed: Relay merges them into `<job>/inputs/Particles/`; verified with two Extract jobs, every particle kept), `Reference` (MapList), `Mask` (optional); out `Particles` (`run_data.star`), `Reference` (half-maps + average), `Mask` (pass-through) |
 | measure | Post-processing | `relion_postprocess` | heavy (CPU) | in `Map` (needs half-maps) and `Mask`; out `MapUnmasked`, `MapMasked` |
-| selection | Particle selection, 3D class selection | none | light | UI-driven only: their filters and chosen classes are not settable through MCP. Ask the user to do them in Relay |
+| selection | Particle selection, 3D class selection | none | light | UI-driven only: their filters and chosen classes are not settable through MCP. Ask the user to do them in Relay, or, unattended: write the subset yourself (rows of the class's `run_itNNN_data.star` with the chosen `rlnClassNumber`, or of an aborted refine's last `run_itNNN_data.star`) and bring it back with **Import particle positions** (in-process, light queue; keeps coordinates and angles), then Extract particles again. NOT "Import particles": that is a cluster job running `beam import`, which needs the Beam CLI on the queue's PATH (`beam: command not found`, exit 127, where it is not installed) |
 
 Which type may use which queue is in the warptools reference (section 0 and 2): every row marked heavy is a cluster job
 and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`).
