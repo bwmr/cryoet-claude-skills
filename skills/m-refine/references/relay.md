@@ -33,8 +33,10 @@ source (`Refund/Jobs/M/*`); items marked UNTESTED have not run on a real Relay j
 - **Re-running a parent does not need the children reset.** Queued (Waiting) children pick up the parent's new
   outputs when it finishes; leave them queued (never abort/clear them just because a parent failed or is re-run).
   `clear_job` is refused while any dependent is queued, and a Waiting job cannot be rewired or reconfigured.
-- **Label experiments.** Put what a branch varies (grid, toggles, particle set) in the job's alias/notes, not the
-  default "Clone of J..". Where the tools cannot set notes, give the user a per-job table to paste.
+- **Label branches and fixes.** When several parallel branches are queued for an A/B test, or a job replaces a wrong
+  one, set an alias and a short note on each (`update_job_info`: what it varies, e.g. "3x3 imagegrid, volwarp 6x8";
+  the result once measured) instead of the default "Clone of J..". Notes replace existing text: read them first and
+  append. Leave ordinary single-line jobs alone. Without `update_job_info`, give the user a table to paste.
 - **No Cs reset.** Create data source copies the tilt-series XMLs verbatim. For XMLs that an earlier M run refined,
   make the reset copy first (step 1).
 - **Species from RELION only.** Create species always uses `--particles_relion`; `--particles_m` (keeping M's pose
