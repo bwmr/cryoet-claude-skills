@@ -54,6 +54,11 @@ and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`)
 - **No `--preread_images` option, no GPU ids.** `UseScratch` (a path) becomes `--scratch_dir`. `--gpu` is bare: RELION
   uses every GPU the job can see; `NGpus` is only the queue request. Preread goes in `AdditionalArguments`
   (`--preread_images`) and then `UseScratch` must be EMPTY (never both).
+- **Scratch by default.** When the config has `SCRATCH_ROOT` (node-local disk) and preread is not chosen, set `UseScratch`
+  on every Refine 3D, 3D classification and Initial reference job to a JOB-UNIQUE directory such as
+  `$SCRATCH_ROOT/relay_p<project>s<space>_j<jobId>`, created (`mkdir -p`) before queueing. Never give two jobs the same
+  path: RELION wipes `<UseScratch>/relion_volatile` when a job starts, so a second job deletes the first one's staged
+  particles mid-run. Remove the directory after the job finishes if RELION left it (it cleans up only on success).
 - **Resources:** `NProcesses` (MPI ranks; odd, >= 3: GPUs + 1), `NThreads` (per rank), `MemoryPerWorker` GB with total
   `(NProcesses - 1) * MemoryPerWorker`. Relay requests `NProcesses * NThreads` CPU cores, and that must not exceed the
   queue's core count (the `CPU cores: N` line in the header of any rendered `submit.sh` of that queue): seen on a
