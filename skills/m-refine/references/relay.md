@@ -191,6 +191,10 @@ and against an external EMDB map of the same complex (EMD-12334, hand-checked), 
   like keeping 3x3; resampling to a COARSER grid (2x3) lost ~0.5 A (70S) / 1 A (50S) and the external guard fell:
   coarsening destroys the inherited field, refining it is tolerated. Mind orientation (lessons.md: image vs volume grid).
 - EMDB guard maps fitted with `scripts/fit_guard.py`; one candidate rejected for a ~11% scale mismatch (docstring).
+- **Class-subset test needs a same-pose control.** A subset added as a new species (select_3d_classes -> Create
+  species on the refined population -> M `Iterations` 0) carries RELION poses, while the original species carries
+  M-refined poses. Comparing them blamed the subset (91% of the particles: 7.92 vs 7.45 A). Add the FULL RELION set as
+  one more species in the same job and compare subsets with that one.
 - `CUFFT_INTERNAL_ERROR` in M's std.err about a second before the final writes is benign when the job finishes and
   the half-maps are written.
 - A Create mask with a fixed threshold taken from another map's scale gave an EMPTY mask: check every binary mask's
