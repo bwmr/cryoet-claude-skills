@@ -164,9 +164,9 @@ def build(spec, st, style_name, version, ascii_):
         tr = " transparency %g" % transp if transp else ""
         L.append("volume #!%d style %s level %.6g%s%s step 1" % (d, m.get("style", "surface"), m["level"], col, tr))
         if m.get("dust", True):
-            L.append("surface dust #!%d size %.4g" % (d, m["_dust"]))
+            L.append("surface dust #%d.1 size %.4g" % (d, m["_dust"]))
         if l:
-            L.append("color sample #!%d map #%d.5 %s" % (d, d, pal_s))
+            L.append("color sample #%d.1 map #%d.5 %s" % (d, d, pal_s))
 
     # 4. models (overview styling)
     sm = st.get("models", {})
@@ -206,7 +206,7 @@ def build(spec, st, style_name, version, ascii_):
     if any(locs):
         R = comment(["Re-apply the local-resolution colouring (%s palette, %g-%g A). Run with:  open recolor.cxc"
                      % (st["palette"].get("name", "custom"), pal["best"], pal["worst"])])
-        R += ["color sample #!%d map #%d.5 %s" % (d, d, pal_s) for d, l in zip(dens, locs) if l]
+        R += ["color sample #%d.1 map #%d.5 %s" % (d, d, pal_s) for d, l in zip(dens, locs) if l]
         out["recolor"] = R
 
     c = spec.get("closeup")

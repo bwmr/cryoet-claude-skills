@@ -32,7 +32,9 @@ echo "style: ${CHIMERAX_STYLE:-default}"
   also install that repo as a ChimeraX plugin and run `volume calc_level #1` locally; pass the result as `--ref-level`.
 - **ChimeraX here** (`CHIMERAX_BIN` set and runnable on this machine): you may *offer* an offscreen syntax test
   (`$CHIMERAX_BIN --nogui --offscreen --exit figure.cxc` from inside the bundle, after asking - it loads every map;
-  offscreen rendering needs a ChimeraX build with OSMesa). Otherwise never
+  offscreen rendering needs a ChimeraX build with OSMesa). Drop the GUI-only `mousemode` line for that run
+  (`grep -v '^mousemode' figure.cxc > _p.cxc`; offscreen it errors "'UI' object has no attribute 'mouse_modes'"), and
+  look at the PNG you render before describing it. Otherwise never
   try to run ChimeraX. If ChimeraX is absent everywhere, still produce the bundle and say it needs ChimeraX >= 1.8.
 
 ## Inputs / Outputs (handoff)
@@ -121,7 +123,8 @@ resolved style. `check_cxc.py` reads the `# Style:` header line and only WARNs o
 - **Open every file first, then hide / nest / rename.** ChimeraX gives a freed top-level id to the next model opened.
 - **A local-resolution map must be a child of its density** (`rename #2 id #1.5`) before any `view matrix`: `color
   sample` reads it in scene coordinates, so if the density moves without it the colours stick in place.
-- **After nesting, `#1` also means `#1.5`.** Use `#!1` for `volume`, `color sample` targets and name `rename`s.
+- **After nesting, `#1` also means `#1.5`.** Use `#!1` for `volume` and name `rename`s, and the surface child `#1.1` for
+  `surface dust` / `color sample` (`#!1` has no surface: both commands error in ChimeraX 1.12).
 - **Never `tile` with `color sample`**: it moves top-level models only. Put side-by-side offsets in `view matrix`.
 - **Comments are whole lines starting with `#`** (or `; # ...`). `cmd # note` is parsed as an atom spec and errors.
 - **Compare like with like**: denoise or filter all compared maps identically, say so in the labels, and quote FSC /

@@ -32,8 +32,8 @@ open maps/A_locres.mrc
 hide #2 models
 rename #2 id #1.5
 volume #!1 style surface level L step 1
-surface dust #!1 size S
-color sample #!1 map #1.5 palette 4.5,#fde725:5.188,#addc30:5.875,#5ec962:6.562,#28ae80:7.25,#21918c:7.938,#2c728e:8.625,#3b528b:9.312,#472d7b:10,#440154
+surface dust #1.1 size S
+color sample #1.1 map #1.5 palette 4.5,#fde725:5.188,#addc30:5.875,#5ec962:6.562,#28ae80:7.25,#21918c:7.938,#2c728e:8.625,#3b528b:9.312,#472d7b:10,#440154
 key #fde725:<=4.5A #5ec962: #21918c:7.25A #3b528b: #440154:>=10A pos 0.40,0.06 size 0.2,0.03
 ```
 - `color sample` reads the second map at each surface vertex in **scene coordinates** and re-reads it whenever the surface

@@ -11,7 +11,8 @@ spec - only whole-line comments or '; # ...' are comments); tile; non-numeric le
 a displayed surface/mesh without surface dust (unless the header says 'Dust hiding OFF for #N: reason');
 surface dust after a zone on the same model (it switches the zone off); local-resolution maps nested after a
 view matrix or before the last open; plain #N (not #!N) on a model that has nested children in volume / color sample /
-rename; color sample not on #!N with its own nested child and an explicit palette; resampling commands;
+rename; surface dust / color sample on #!N (that is the bare volume: no surface child, ChimeraX errors) instead of
+the surface #N.1; color sample without its own nested child or an explicit palette; resampling commands;
 several displayed maps but no 'Level rule:' header line; placeholders.
 WARN (style or advice): background / lighting / silhouettes differ from the style; close session not first;
 absolute paths; no colour key with color sample; .cxs saved without includeMaps true.
@@ -156,6 +157,9 @@ def main():
         miss = sorted(i for i in shown if i not in dust and i not in off and i not in zoned)
         add("FAIL" if miss else "PASS", "surface dust on every displayed density",
             "missing for #%s (or add '# Dust hiding OFF for #N: reason')" % miss if miss else "")
+    bang = [n for n, c in cmds if re.match(r"^surface\s+(dust|zone)\s+#!\d+(?![\d.])", c)]
+    add("FAIL" if bang else "PASS", "surface commands target the surface (#N or #N.1, not #!N: 'No surfaces specified')",
+        lines(bang) if bang else "")
     late_dust = sorted(i for i in dust if i in zoned and any(n > zoned[i] for n in dust[i]))
     add("FAIL" if late_dust else "PASS", "no surface dust after a zone (it switches the zone off)",
         "#%s" % late_dust if late_dust else "")
@@ -168,18 +172,19 @@ def main():
     add("FAIL" if early else "PASS", "all files opened before nesting",
         "rename at %s precedes an open" % lines(early) if early else "")
 
-    plain = [n for n, c in cmds if (c.startswith("volume ") or c.startswith("color sample") or
+    plain = [n for n, c in cmds if (c.startswith("volume ") or
              (c.startswith("rename") and " id " not in c)) and plain_on_parent(n, c.split(" map ")[0])]
     add("FAIL" if plain else "PASS", "#!N (not #N) on models with nested children", lines(plain) if plain else "")
 
     samples = [(n, c) for n, c in cmds if c.startswith("color sample")]
     for n, c in samples:
-        m = re.match(r"^color sample (#!?)(\d+) map #(\d+)\.(\d+)", c)
+        m = re.match(r"^color sample #(!?)(\d+)(\.1)? map #(\d+)\.(\d+)", c)
         if not m:
-            add("FAIL", "color sample uses #!N target and a nested #N.k map", "line %d" % n); continue
-        if m.group(1) != "#!":
-            add("FAIL", "color sample target is #!N", "line %d" % n)
-        if m.group(2) != m.group(3):
+            add("FAIL", "color sample targets the density surface #N.1 and samples a nested #N.k map", "line %d" % n); continue
+        if m.group(1) == "!" or not m.group(3):
+            add("FAIL", "color sample target is the surface #N.1 (#!N has no surface: 'No surface models specified')",
+                "line %d" % n)
+        if m.group(2) != m.group(4):
             add("FAIL", "color sample map is the target's own child", "line %d" % n)
         if "palette" not in c:
             add("FAIL", "color sample has an explicit palette", "line %d" % n)
