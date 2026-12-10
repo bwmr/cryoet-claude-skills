@@ -37,6 +37,7 @@ RELION_MPI_LAUNCHER="mpirun"      # mpirun | srun
 TOMODRGN_ENV=""                   # conda env / venv activation for tomodrgn
 TEAMTOMO_REPO=""                  # teamtomo-workflows checkout (optional skill)
 TEAMTOMO_ENV=""
+PYTOM_ENV=""                      # pytom-match-pick activation (file to source, conda:/path, venv:/path or module:name/version)
 CHIMERAX_BIN=""                   # optional: only for headless test renders; figures are .cxc bundles opened anywhere
 NOISE2MAP_BIN=""                  # optional
 MCORE_PORT_BASE="14300"           # skills add an offset per job to avoid collisions on shared nodes

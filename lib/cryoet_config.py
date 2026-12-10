@@ -54,6 +54,7 @@ def have(stage, cfg):
         "relion": bool(cfg.get("RELION_ENV_SCRIPT")) or w("relion_refine_mpi"),
         "tomodrgn": bool(cfg.get("TOMODRGN_ENV")) or w("tomodrgn"),
         "teamtomo": bool(cfg.get("TEAMTOMO_REPO")) and os.path.isdir(cfg.get("TEAMTOMO_REPO", "")),
+        "pytom": bool(cfg.get("PYTOM_ENV")) or w("pytom_match_template.py"),
         "chimerax": bool(cfg.get("CHIMERAX_BIN")),
         "aretomo3": bool(cfg.get("ARETOMO3_BIN")) or w("AreTomo3"),
         "imod": bool(cfg.get("IMOD_DIR")) or w("tiltalign"),
