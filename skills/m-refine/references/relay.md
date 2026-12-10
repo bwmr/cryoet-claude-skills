@@ -195,6 +195,10 @@ and against an external EMDB map of the same complex (EMD-12334, hand-checked), 
   species on the refined population -> M `Iterations` 0) carries RELION poses, while the original species carries
   M-refined poses. Comparing them blamed the subset (91% of the particles: 7.92 vs 7.45 A). Add the FULL RELION set as
   one more species in the same job and compare subsets with that one.
+- **The same applies to a resampling test.** Create species takes only a RELION ParticleSet, so a finer-pixel copy of a
+  species (`AngPixResample`) can't inherit M poses. Add the fine species and a control at the original pixel size,
+  both from the same RELION particles. Then refine poses only (all geometry/CTF terms off) and compare the two. Do this
+  when the FSC is near Nyquist (e.g. 7.1 A at 2.832 A/px is 80% of Nyquist), before adding more refinement terms.
 - `CUFFT_INTERNAL_ERROR` in M's std.err about a second before the final writes is benign when the job finishes and
   the half-maps are written.
 - A Create mask with a fixed threshold taken from another map's scale gave an EMPTY mask: check every binary mask's
