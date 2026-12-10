@@ -199,6 +199,10 @@ and against an external EMDB map of the same complex (EMD-12334, hand-checked), 
   species (`AngPixResample`) can't inherit M poses. Add the fine species and a control at the original pixel size,
   both from the same RELION particles. Then refine poses only (all geometry/CTF terms off) and compare the two. Do this
   when the FSC is near Nyquist (e.g. 7.1 A at 2.832 A/px is 80% of Nyquist), before adding more refinement terms.
+  **Do not put the two pixel sizes in one population.** In one live run, adding a 2.124 A species to a 2.832 A
+  population and refining poses wrecked every 2.832 A species, while the fine one stayed healthy (70S 7.12 -> 13.6 A,
+  50S 10.2 -> 22 A, even though the 50S poses did not move). Build the fine species and the control in separate
+  branches from the same parent, and measure every species after the first job.
 - `CUFFT_INTERNAL_ERROR` in M's std.err about a second before the final writes is benign when the job finishes and
   the half-maps are written.
 - A Create mask with a fixed threshold taken from another map's scale gave an EMPTY mask: check every binary mask's
