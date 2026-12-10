@@ -80,7 +80,10 @@ Record: `project_state.py add <PROJECT> particle_sets '{"name": "...", "star": "
 Refined geometry (M, or a better alignment arm) gives better tomograms, and a refined map is the best template.
 - Tomograms from the refined geometry: Relay - M **Get tilt series** from the best M refinement -> **Reconstruct
   tomograms** (non-inverted, at the TM pixel); direct - `ts_reconstruct` on a COPY of the M-refined processing folder
-  (never the M population's live folder), or teamtomo-preprocess XML -> tomograms.
+  (never the M population's live folder), or teamtomo-preprocess XML -> tomograms. Relay traps: Get tilt series runs
+  on the LOCAL queue only (on a cluster queue it "Finishes" with no output and the reconstruction "succeeds" on 0
+  files), and its `DataSourceId` is the data source INDEX in the population (0), not a job id. For a subset, put a
+  Tomogram selection before it. Check the tomogram count after every Relay reconstruction.
 - `XML_DIR` = the REFINED XMLs (the Get tilt series / copied folder), so per-tilt defocus and the geometry match the
   tomograms. Template = the refined half-maps low-passed to the TM Nyquist (hand is already right).
 - Tomogram masks from the old geometry still fit when the refinement only moved tilt-level geometry by a few pixels
