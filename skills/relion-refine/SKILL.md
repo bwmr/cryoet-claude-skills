@@ -1,6 +1,6 @@
 ---
 name: relion-refine
-description: Export cryo-ET particle series with WarpTools ts_export_particles --2d and run RELION 5 gold-standard 3D auto-refine (relion_refine_mpi) on a Slurm cluster or a workstation, directly or through the Relay MCP server (EXECUTION_BACKEND=relay) - preflight checks, reference/mask preparation, reference hand and greyscale checks, preread-vs-scratch RAM sizing, job submission, monitoring with crash/stall detection, and postprocess with an honest FSC readout (also for half-maps from other programs). Use this whenever the user wants to extract/export particles for RELION, refine a particle set, re-refine a subset, continue or resume a refinement, check why a refine is slow or stuck, size GPUs/MPI ranks/memory for relion_refine_mpi, or postprocess/measure a refinement or a pair of half-maps - even if they only say "refine these particles", "run auto-refine" or "export at 2 A box 200". Particle-series (2D) pipeline only, RELION 5+.
+description: Export cryo-ET particle series with WarpTools ts_export_particles --2d and run RELION 5 gold-standard 3D auto-refine and 3D classification (relion_refine_mpi) on a Slurm cluster or a workstation, directly or through the Relay MCP server (EXECUTION_BACKEND=relay) - preflight checks, reference/mask preparation, reference hand and greyscale checks, preread-vs-scratch RAM sizing, job submission, monitoring with crash/stall detection, and postprocess with an honest FSC readout (also for half-maps from other programs). Use this whenever the user wants to extract/export particles for RELION, refine a particle set, re-refine a subset, continue or resume a refinement, check why a refine is slow or stuck, size GPUs/MPI ranks/memory for relion_refine_mpi, or postprocess/measure a refinement or a pair of half-maps, classify particles in 3D (clean template-matching picks, separate states, with or without alignment) - even if they only say "refine these particles", "run auto-refine" or "export at 2 A box 200". Particle-series (2D) pipeline only, RELION 5+.
 ---
 
 # RELION 5 particle-series refinement (export -> refine -> measure)
@@ -150,6 +150,11 @@ the Warp XMLs or `.settings` (else `MICROSCOPE_CS_MM`).
    the fitted B-factor: relion_postprocess refuses `--auto_bfac` with `--locres`). It prints FSC 0.143 and
    `fscrand_hi` (must be <= 0.05).
 
+**3D classification** (cleaning picks, states): `scripts/class3d.sbatch` - `ALIGN=1 K=1` local-search alignment on GPU,
+then `ALIGN=0` no-align classification on CPU (`cryoet_submit cpu`) as a T sweep (0.5/1/2/4); recipe, monitoring,
+masks and the same-pose control for judging a subset in `references/classification.md`. Postprocess worse than
+~6 A: fixed `ADHOC_BFAC`, not `--auto_bfac`.
+
 **Report:** particles in, particles in `run_data.star`, iterations, final resolution (postprocess, masked),
 fscrand_hi, median MaxValueProb / significant samples, mask used (file + enclosed volume), duplicates removed. Give
 raw counts next to every fraction.
@@ -216,6 +221,7 @@ reference project or another user's folders.
 ## References
 
 - `references/relay.md` - the same stage through the Relay MCP server (EXECUTION_BACKEND=relay).
+- `references/classification.md` - 3D classification (fast K=1 alignment, no-align T sweep, selection, masks, controls).
 - `references/lessons.md` - the rules above with their symptoms and checks (export, layout, greyscale, hand, masks,
   measuring, shell traps in job scripts).
 - `references/worked-example-empiar10499.md` - the procedure on a public ribosome dataset.

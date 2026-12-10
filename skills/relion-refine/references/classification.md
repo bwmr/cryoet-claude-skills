@@ -1,0 +1,47 @@
+# 3D classification (particle series)
+
+`scripts/class3d.sbatch` runs both kinds; Relay: "3D classification" jobs (`DoAlignment`), selection with the MCP tool
+`select_3d_classes` (`relay.md`). Recipe after TomoGuide (Engel lab, RELION 5 tomo), with our own numbers.
+
+## When
+- **Cleaning picks** (template matching over-picks: membranes, ice, other complexes) - right after the first coarse
+  export, before spending GPU-hours on refinement at finer pixels.
+- **States / sub-populations** (e.g. ribosome tRNA/factor states, membrane-bound vs free) - on a refined set.
+- Not as a default resolution step: test the benefit (below). Generous at bin4, strict at bin2; do not classify at
+  bin1 unless the feature only shows there.
+
+## Recipe
+1. **Initial average from the picker's poses** (no alignment): a 1-iteration `--skip_align` bench arm (`bench_iter1.sbatch`,
+   SKILL.md step 5c) - it should already look like the target when the picks carry template-matching angles. If not:
+   de novo model (lessons "Initial models").
+2. **Fast alignment = Class3D K=1, local searches** (`ALIGN=1 K=1`): `--sigma_ang 3 --healpix_order 3`, offsets
+   range 2 / step 1 export px (TM centred them), `--particle_diameter` ~90% of the box in A,
+   `--strict_highres_exp` = the binned Nyquist (2 x export pixel: no overfitting on noise), `--ctf_intact_first_peak`
+   in the first coarse round, `--ini_high` 40-50 A. Cheaper than Refine3D (no half-set machinery); not gold-standard,
+   so its resolution is only a guide. Watch `_rlnCurrentResolution` per iteration and take the iteration where it
+   stops improving (and the map looks better, not only the number).
+3. **Classification without alignment** (`ALIGN=0`, CPU): input = the chosen iteration's `run_itNNN_data.star` (poses)
+   and its map as reference, `--ini_high` slightly above the resolution reached, K 4-6, a mask around the particle (or
+   around the region expected to differ). **T sweep**: separate jobs at T = 0.5, 1, 2, 4 (higher T = more, finer
+   classes, more noise fitting). 25 iterations; converged when `_rlnChangesOptimalClasses` flattens near 0 (often
+   ~iteration 20). Read class sizes + resolutions with `relion_star_printtable run_itNNN_model.star
+   data_model_classes rlnClassDistribution rlnEstimatedResolution`, then LOOK at the classes (ChimeraX, same level).
+4. **Select** classes (Relay: `select_3d_classes`; direct: filter `run_itNNN_data.star` on `_rlnClassNumber`), keeping
+   generously at bin4. Re-refine the subset with Refine3D (gold-standard), then judge on ONE mask.
+
+## Masks for classification/refinement
+Create from a good class map low-passed a little coarser than its resolution (e.g. 25 A at ~20 A), binarise at a LOW
+threshold (all low-resolution features inside), extend ~3 px, soft edge; check the enclosed volume (SKILL.md: masks
+by volume, fscrand_hi). For a bin1 mask, smooth the bin1 map (Gaussian) before choosing the threshold.
+
+## Test the benefit with a same-pose control
+A subset that keeps RELION poses compared against the full set with M-refined poses mixes two effects. Our test
+(70S ribosomes, 14,879 particles, 2.832 A/px): no-align K=5 T=4 on the RELION consensus poses, 25 iterations, 4.1 h on
+CPU (5 MPI x 4 threads) -> classes 51/26/14/5/4%; three were real states (P-tRNA only; + A-site/factor; + E-site/L1,
+head swivel), two (9%) junk-like. In M, all-particles-with-RELION-poses 7.96 A vs classes 1-3 (91%) 7.92 A vs class 3
+alone (51%) 8.32 A -> dropping junk gained 0.04 A; states were not the global limit at 7-8 A. Pattern: add the
+subset AND an "all particles, same poses" control species/run, compare those two only.
+
+## Postprocess at low resolution
+`--auto_bfac` needs a Guinier range: it is unreliable worse than ~6 A. Use a fixed B (`ADHOC_BFAC`, e.g. -75 near
+10 A; TomoGuide used -200 at bin4 Nyquist ~15 A) and say which B was used; the FSC does not depend on it.

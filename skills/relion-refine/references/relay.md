@@ -70,7 +70,8 @@ and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`)
   particles mid-run. Remove the directory after the job finishes if RELION left it (it cleans up only on success).
 - **No GPU for 3D classification without alignment.** With `DoAlignment` false and `UseBlush` false RELION does no
   GPU work: set `UseGpu` and `UseGpuWorkers` false so the job goes to a CPU partition (shorter wait, no idle GPU) and
-  give it CPU ranks/threads instead. Blush regularisation needs a GPU even without alignment.
+  give it CPU ranks/threads instead. Blush regularisation needs a GPU even without alignment. Recipe (K=1 local
+  alignment, then no-align T sweep 0.5/1/2/4, selection, same-pose control): `classification.md`.
 - **`clear_job` also clears the job's notes** (alias kept): re-set them with `update_job_info` after a clear.
   An Aborted job can be reconfigured before the clear; clear right after abort may be refused until staging stops.
 - **Resources:** `NProcesses` (MPI ranks; odd, >= 3: GPUs + 1), `NThreads` (per rank), `MemoryPerWorker` GB with total
