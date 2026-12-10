@@ -59,6 +59,11 @@ python3 "$PS" get "$PROJECT" maps                 # what upstream skills produce
 python3 "$PS" add "$PROJECT" figures '{"name": "fig1", "bundle_dir": "figures/fig1", "cxc": "figures/fig1/fig1.cxc"}'
 ```
 
+Particle positions/orientations on a tomogram (picks, refined poses) are not covered by the scripts: use the ArtiaX
+plugin interactively - Open tomogram, Open List (RELION-5 STAR), a selector on `rlnTomoName` for one tomogram,
+Clip to show only picks near the current slice, Attach Model (the template or refined map; `volume scale #N factor -1`
+to fix contrast). IMOD point models are the quick alternative (pytom-pick notes).
+
 ## Pick the case
 | Case | Inputs | Read |
 |---|---|---|

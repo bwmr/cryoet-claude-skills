@@ -190,7 +190,9 @@ with WarpTools' own rc, so an `afterok` chain stops at the failure. Ask before c
   closer to" => the axis is wrong (typically 90 deg); fix with `OVERRIDE_AXIS=1` and confirm on one series.
 - Gold visible => fiducial alignment is the reference arm.
 - Gain orientation must match the movie header; verify on one average.
-- Hand: check -> decide -> set -> ts_ctf; defocus hand is not map hand.
+- Hand: check -> decide -> set -> ts_ctf; defocus hand is not map hand. Multi-session data: check per session; a
+  'flip' on a fresh import can also be a 180-deg MDOC axis error (pitfalls).
+- Several gain references or EER frame counts: one frame-series settings per gain group (pitfalls).
 - One variant name end to end; ts_ctf after every new geometry; private folders for M.
 
 ## 10. References

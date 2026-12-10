@@ -73,7 +73,7 @@ config keeps only the server's name and a queue id.
    values and EVERY warning, then ask D1-D8 as confirmations. A "TRANSPOSED" warning means the MDOC tilt axis is
    probably 90 deg off: say so, and plan to verify on one series before the batch. Voltage/Cs/amplitude contrast are
    often absent from MDOCs: ask. If the user does not know the gain orientation, plan a one-series test.
-3. Ask E1-E5 and F1-F2 (target, particles - picking is not covered -, reference, how far, test subset, budget,
+3. Ask E1-E5 and F1-F2 (target, particles - a STAR, or template matching with pytom-pick -, reference, how far, test subset, budget,
    approval style). Offer only stages that `check_config.sh` marks ok.
 4. Record: `python3 $S/_lib/project_state.py init <PROJECT> --dataset <name> --angpix .. --kv .. --cs .. --amp ..
    --dose_per_tilt .. [--microscope <name>]` (the microscope the data came from: it keys `PIXEL_CALIBRATION`), then `set <PROJECT> intake '<json of all answers>'` and `set <PROJECT> plan '<json>'`.
@@ -88,13 +88,16 @@ resolution as recorded), and the next sensible stage.
 ## 3. Plan
 Agree the plan with the user before any compute. The stage graph and what each needs is in `references/pipeline.md`:
 
-    raw movies+mdocs ─▶ warptools-preprocess ─┬─▶ (particle picking: external) ─▶ relion-refine ─▶ m-refine ─▶ chimerax-figures
-                       teamtomo-preprocess ───┘                                    │      ▲
-                                                                     tomodrgn-run ─┘      └─ relion-refine (subset)
+    raw movies+mdocs ─▶ warptools-preprocess ─┬─▶ pytom-pick (or a STAR) ─▶ relion-refine ─▶ m-refine ─▶ chimerax-figures
+                       teamtomo-preprocess ───┘         ▲                       │      ▲           │
+                                                        │         tomodrgn-run ─┘      └ subset    │
+                                                        └──── re-pick: tomograms from M geometry ◀─┘
 - Leave out stages whose software is `skip`. tomoDRGN, TeamTomo, M and ChimeraX are all optional; the minimum
   useful chain is warptools-preprocess -> relion-refine.
-- **Picking is not covered by these skills.** Ask the user for a coordinate STAR (from template matching, crYOLO,
-  topaz, a published set, ...) and its pixel size. <!-- TODO(jolt-preprint): add jolt-picker stage when JOLT is released. -->
+- **Picking:** template matching with `pytom-pick` (pytom-match-pick on the Warp tomograms, per-tomogram Warp XMLs),
+  or a coordinate STAR the user brings (crYOLO, topaz, a published set, ...) with its pixel size. Either way validate
+  the picks (coarse export + classification, relion-refine `references/classification.md`) before fine refinement.
+  After M, offer a re-pick on tomograms from the refined geometry (pytom-pick section 5). <!-- TODO(jolt-preprint): add jolt-picker stage when JOLT is released. -->
 - Write the plan into the project record: `python3 $S/_lib/project_state.py init <PROJECT> --dataset <name> [--angpix ...]` then
   `set <PROJECT> plan '<json list of stages>'`.
 - State the compute for each stage (GPUs x hours, disk) and get a yes before submitting.
