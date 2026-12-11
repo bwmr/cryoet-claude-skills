@@ -39,9 +39,9 @@ and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`)
   `Auto|None|Column`, None = the first-listed input wins a duplicate). Relay refuses to merge sets from different Extract
   jobs in builds without the ParticleStarMerger fix (Relay commit e9f2e99): two Warp exports of the same tomograms
   differ only in the job-local `dummy_tiltseries.mrc` path, and older builds reject that as "different definitions or
-  tilt-series data". Extracted and positions-only sets never merge, and Extract takes a single Positions input. To combine particles
-  that came from different extractions, write one positions STAR (coordinates with refined origins applied, refined
-  angles), Import particle positions once and Extract once.
+  tilt-series data". Extracted and positions-only sets never merge, and Extract takes a single Positions input. If the deployed build
+  lacks the fix, ask the user to redeploy rather than working around it with a hand-made combined-positions import
+  (users prefer the Relay-native graph).
 - **Failed or wrong jobs: clear and re-run** (`clear_job`, fix the parameters, `queue_job`) rather than cloning, and
   delete jobs left obsolete with bad outputs, so the tree stays readable. A Finished job's input edges can be swapped
   (disconnect/connect) without resetting it when the new source carries the same data (e.g. a 3D class selection
