@@ -37,8 +37,9 @@ and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`)
   instead of exporting `run_itNNN_*` files and bringing them back with Import map / Import particle positions.
 - **Merging particle sets.** Use "Deduplicate particles (Relay)" (several Particles inputs; Removal `Worse`, Score
   `Auto|None|Column`, None = the first-listed input wins a duplicate). Relay refuses to merge sets from different Extract
-  jobs (their tomogram definitions differ: job-local `dummy_tiltseries.mrc` path, optics-group order, sometimes tilt
-  counts) and extracted with positions-only sets, and Extract takes a single Positions input. To combine particles
+  jobs in builds without the ParticleStarMerger fix (Relay commit e9f2e99): two Warp exports of the same tomograms
+  differ only in the job-local `dummy_tiltseries.mrc` path, and older builds reject that as "different definitions or
+  tilt-series data". Extracted and positions-only sets never merge, and Extract takes a single Positions input. To combine particles
   that came from different extractions, write one positions STAR (coordinates with refined origins applied, refined
   angles), Import particle positions once and Extract once.
 - **Failed or wrong jobs: clear and re-run** (`clear_job`, fix the parameters, `queue_job`) rather than cloning, and
