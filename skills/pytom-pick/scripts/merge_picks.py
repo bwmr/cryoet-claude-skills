@@ -10,8 +10,10 @@ Tomogram names: pytom writes rlnMicrographName = the tomogram file stem (e.g. TS
 the series name (strip --angpix-tag, any --strip-prefix such as rec_) and written as <series><--name-suffix>
 (default .tomostar, which Warp ts_export_particles and Relay "Import particle positions" match). Coordinates stay in
 TM pixels (rlnDetectorPixelSize, kept): give that pixel to the importer (Relay PixelSize / COORDS_ANGPIX).
-Distances for --exclude-near / --compare are in Angstrom, using each file's own rlnDetectorPixelSize (or --angpix-other
-when a STAR has none, e.g. Angstrom coordinates -> 1). Works with any STAR whose particle loop has
+Distances for --exclude-near / --compare are in Angstrom, using that file's rlnDetectorPixelSize unless --angpix-other
+is given, which always wins (Angstrom coordinates -> 1). Give it for every RELION/Relay refinement STAR: their
+per-particle rlnDetectorPixelSize is the STALE picking pixel while the coordinates are in the export pixel (optics
+rlnImagePixelSize) - trusting the column turns every "kept" into "lost" + "new". Works with any STAR whose particle loop has
 rlnCoordinateX/Y/Z and rlnMicrographName or rlnTomoName.
 """
 import argparse
@@ -58,7 +60,9 @@ def points(path, tag, prefixes, angpix_default):
     ix, iy, iz, inn = b.col("_rlnCoordinateX"), b.col("_rlnCoordinateY"), b.col("_rlnCoordinateZ"), b.col(nc)
     out = defaultdict(list)
     for r in b.rows:
-        a = float(r[pc]) if pc is not None else angpix_default
+        # An explicit pixel wins: RELION/Relay outputs keep a STALE per-particle rlnDetectorPixelSize (the picking
+        # pixel) while their coordinates are in the export pixel (optics rlnImagePixelSize).
+        a = angpix_default if angpix_default is not None else (float(r[pc]) if pc is not None else None)
         if a is None:
             raise SystemExit("%s has no _rlnDetectorPixelSize: pass --angpix-other" % path)
         out[series_of(r[inn], tag, prefixes)].append((float(r[ix]) * a, float(r[iy]) * a, float(r[iz]) * a))
@@ -79,7 +83,7 @@ def main():
     ap.add_argument("--exclude-near", help="STAR whose picks remove ours within --radius A")
     ap.add_argument("--compare", help="existing STAR: report new / kept / lost per tomogram within --radius A")
     ap.add_argument("--radius", type=float, default=50.0, help="A")
-    ap.add_argument("--angpix-other", type=float, default=None, help="pixel of --exclude-near/--compare if no column")
+    ap.add_argument("--angpix-other", type=float, default=None, help="coordinate pixel of --exclude-near/--compare (overrides rlnDetectorPixelSize)")
     a = ap.parse_args()
 
     files = sorted({f for g in a.inp for f in glob.glob(g)})

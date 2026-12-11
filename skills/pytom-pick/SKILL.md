@@ -69,8 +69,12 @@ Record: `project_state.py add <PROJECT> particle_sets '{"name": "...", "star": "
    ```
    One array per species (70S and 50S = two arrays, two RESULTSDIRs). `--dry-run` style: show the command first.
 4. **Merge**: `"$CRYOET_PYTHON" scripts/merge_picks.py --in '<RESULTSDIR>/*_particles.star' --angpix-tag <tag>
-   --out picks_<sp>.star [--compare <current set>]`. Subunit species: `--exclude-near picks_<full>.star --radius
-   <~half the full particle radius, e.g. 50 A for 50S vs 70S>`. Report picks per tomogram and the totals.
+   --out picks_<sp>.star [--compare <current set> --angpix-other <its coordinate pixel>]`. Subunit species:
+   `--exclude-near picks_<full>.star --radius <~half the full particle radius, e.g. 50 A for 50S vs 70S>`. Report picks
+   per tomogram and the totals. For a RELION/Relay refinement STAR always pass `--angpix-other` = its optics
+   `rlnImagePixelSize`: the per-particle `rlnDetectorPixelSize` there is the stale picking pixel (symptom: "kept 0").
+   A subunit template also hits the full particles (here 315 of 451 50S picks lay on current 70S): compare subunit
+   picks only after `--exclude-near` the full-particle picks.
 5. **Validate before replacing anything**: export/extract a coarse set (relion-refine), reconstruct from the TM angles
    (no alignment) or refine 1 class with local searches, then classify without alignment to drop junk
    (relion-refine `references/classification.md`). Only then compare with the current set by tomogram + coordinates
@@ -93,7 +97,12 @@ Refined geometry (M, or a better alignment arm) gives better tomograms, and a re
 
 ## 6. Costs (pytom-match-pick 0.14, 10 deg, random-phase correction on)
 - bin8 (11.3 A, ~500 px Z): ~10 min per tomogram per species on one GPU, 16 GB RAM.
-- bin4 (5.7 A): ~40 min on an H100 with `SPLIT="2 2 1"`, ~40 GB RSS: request `--mem=64G`, >= 24 GB GPUs, 1-2 h.
+- bin4 (5.7 A): ~40 min on an H100 with `SPLIT="2 2 1"`, ~40 GB RSS: request `--mem=64G`. The GPU class matters
+  ~5x: the same task on an RTX 3090 took 2.3 h (50S) / 3.8 h (70S) of matching, and the 70S task hit a 4 h limit in
+  extraction. Constrain to fast GPUs (e.g. 48/80 GB classes) or allow ~5 h. A timed-out task with `*_job.json` written
+  only needs extraction: resubmit it (matching is skipped), 1 h.
+- Extraction (`pytom_extract_candidates.py`) runs ~2 s per candidate on a GPU node: `-n 2000` with a low cut-off can
+  take ~1 h; it stops at the automatic cut-off (~450 candidates per bin4 tomogram here, ~15 min).
 - 7 deg instead of 10 deg ~3x; random-phase correction ~2x; a spherical mask or symmetry is cheaper.
 
 ## 7. Rules
