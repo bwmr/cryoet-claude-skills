@@ -35,6 +35,12 @@ and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`)
   action, not in MCP) marks it Finished and exposes its last written iteration on its output ports (a refine's
   `Particles` and `Reference` half-maps). When downstream jobs need those, ask the user to finalize it (name the job id)
   instead of exporting `run_itNNN_*` files and bringing them back with Import map / Import particle positions.
+- **Merging particle sets.** Use "Deduplicate particles (Relay)" (several Particles inputs; Removal `Worse`, Score
+  `Auto|None|Column`, None = the first-listed input wins a duplicate). Relay refuses to merge sets from different Extract
+  jobs (their tomogram definitions differ: job-local `dummy_tiltseries.mrc` path, optics-group order, sometimes tilt
+  counts) and extracted with positions-only sets, and Extract takes a single Positions input. To combine particles
+  that came from different extractions, write one positions STAR (coordinates with refined origins applied, refined
+  angles), Import particle positions once and Extract once.
 - **Failed or wrong jobs: clear and re-run** (`clear_job`, fix the parameters, `queue_job`) rather than cloning, and
   delete jobs left obsolete with bad outputs, so the tree stays readable. A Finished job's input edges can be swapped
   (disconnect/connect) without resetting it when the new source carries the same data (e.g. a 3D class selection
