@@ -207,7 +207,10 @@ raw counts next to every fraction.
 ## Never
 
 `--delete_intermediate` (continue needs iterations) · `--maxsig` (turns a flat posterior into arbitrary,
-reference-biased poses) · `--preread_images` with `--scratch_dir` · `relion_refine_mpi` with `--denovo_3dref` (use
+reference-biased poses; reported to help in crowded environments, but not verified on an in-cell 70S dataset, see
+lessons) · `--always_cc` (reported to help in crowded environments, but RELION 5.0.1 aborts in iteration 1 with
+"unexpectedly small, yet non-zero sigma2", relion #1179) ·
+`--preread_images` with `--scratch_dir` · `relion_refine_mpi` with `--denovo_3dref` (use
 single-process `relion_refine --grad --denovo_3dref`, see lessons) · comparing arms on different masks, or a RELION FSC
 against an M FSC · joining STARs on `_rlnTomoParticleName` (renumbered every export; join on TomoName + coordinates)
 · a typed GPU or partition in a command (they come from the config) · writing into the master geometry folder, a

@@ -83,6 +83,15 @@ detail is in `worked-example-empiar10499.md`.
   the header min/max still look fine. Clamp from the array (`prep_reference.py` does).
 - **Pixel size.** RELION writes rounded pixel sizes into half-map headers (e.g. 2.2526 for 2.25): take `--angpix`
   from the optics table.
+- **Crowded targets: `--always_cc` / small `--maxsig`.** Both have been reported to help with particles in crowded
+  environments (relion #1179: pure-CC scoring as in STOPGAP, reported to help subtomogram classification; or MAP with
+  limited marginalization via a small `--maxsig`, the RELION developers' suggestion), but this could not be verified on
+  an in-cell 70S ribosome dataset (14.9k particles, box 192 @ 2.832 A, `--sigma_ang 3` refine at 8.48 A):
+  `--always_cc` aborted in iteration 1 (RELION 5.0.1, `BackProjector::reconstruct` "unexpectedly small, yet non-zero
+  sigma2", the bug reported in the issue); `--maxsig 1` gave 8.48 A (1 significant sample, MaxValueProb 0.41 vs 0.23,
+  23 iter, 16.5 h vs 11.5 h) and `--maxsig 10` 8.53 A; cross-FSC vs an EMDB 70S re-fitted into each frame rose only
+  0.02-0.04 at 8-12 A. Classification with `--always_cc` was not tested. On another target, only when the user asks,
+  and as a side arm next to the normal refine, compared on one mask and a re-fitted guard (see "Separate refines ... rotate" below).
 - `--norm` is a silent no-op for particle series (`_rlnDoCorrectNorm 0`); only `--scale` is live.
 
 ## Initial models
@@ -102,6 +111,13 @@ detail is in `worked-example-empiar10499.md`.
 - **Cross-half duplicates** (re-picks within ~20 A in opposite halves) correlate the half-maps directly; a few
   hundred pairs in tens of thousands can make a ~7 A map read ~5 A. fscrand_hi cannot see it; the FSC plateaus at
   0.10-0.14 toward Nyquist instead of decaying. Audit before every refinement; it cannot be undone after.
+- **Separate refines of the same particles can rotate as a whole.** C1 refines started from the same inputs ended with
+  the whole frame rotated by 10.0 / 4.8 deg vs the parent (every particle moved by that angle, p90 within 0.6 deg;
+  the parent map fits the new one at CC 0.999). Signature: a near-constant per-particle angle difference. A guard map
+  or mask placed in the parent's frame then reads a collapsed cross-FSC already at 20 A (0.78 -> 0.06) - not overfitting.
+  Re-fit the guard into every arm's frame with m-refine `fit_guard.py --hand original --fix-scale 1.0` (the parent too, so
+  each arm goes through the same resampling) and compare those numbers; `measure_halfmaps.py` reports such a drop as
+  REGISTRATION.
 - **The scheduler's exit code is not the verdict**: RELION often aborts in MPI teardown AFTER
   `RELION_JOB_EXIT_SUCCESS` (exit 134/139; it has hung for a day). The marker plus complete outputs is the truth.
 - **Selection by `_rlnMaxValueProbDistribution`**: rank within each half against that half's own reference so halves

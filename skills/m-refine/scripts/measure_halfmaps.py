@@ -27,7 +27,9 @@ series of rounds (the iter0 baseline included).
   run_model.star next to --ref) are reported n/a, and a caveat is printed.
 Reports cross-FSC at 20/12/8/6.5 A and its 0.5 crossing, appends guard_ref/guard_kind/guard_maxres to --csv, and
 prints a GUARD line against the previous --csv row measured with the same reference (cross-FSC fell by > 0.01 at any
-valid sample = overfitting signature). Exit non-zero on any failure (the GUARD verdict itself never changes the exit).
+valid sample = overfitting signature; a drop of > 0.15 already at 20 A is reported as REGISTRATION instead: the map
+frame moved relative to the guard, e.g. a separate RELION refine rotated as a whole - re-fit the guard into it with
+fit_guard.py --hand original --fix-scale 1.0). Exit non-zero on any failure (the GUARD verdict never changes the exit).
 """
 import argparse, csv, os, re, sys
 import numpy as np, mrcfile
@@ -187,6 +189,7 @@ def append_csv(path, row):
 
 
 XFSC_FLOOR = 0.05   # below this on both sides a cross-FSC sample carries no signal from the guard
+REGISTRATION_DROP_20A = 0.15   # a 20 A cross-FSC drop larger than this = the map moved relative to the guard
 
 
 def guard_verdict(row, prev):
@@ -209,6 +212,18 @@ def guard_verdict(row, prev):
     if noise:
         print("  (not judged, cross-FSC < %.2f before and after: %s)" % (XFSC_FLOOR, ", ".join(noise)))
     own = "own FSC0.143 %.2f -> %.2f A" % (float(p["fsc0143"]), float(row["fsc0143"]))
+    try:
+        d20 = float(row["xfsc_20A"]) - float(p["xfsc_20A"])
+    except (KeyError, TypeError, ValueError):
+        d20 = 0.0
+    if d20 < -REGISTRATION_DROP_20A:
+        # Overfitting eats high-resolution cross-FSC; a collapse already at 20 A means the map no longer sits where the
+        # guard does (seen: two RELION refines of the same particles whose whole frame rotated 10 deg; own FSC equal).
+        print("  GUARD REGISTRATION vs %s (%s; cross-FSC %s) - cross-FSC dropped already at 20 A: the map frame moved "
+              "(rigid rotation/shift, e.g. a separate RELION refine), not overfitting. Re-fit the guard into this map: "
+              "fit_guard.py --ref <guard> --target <half1> --target2 <half2> --hand original --fix-scale 1.0, then "
+              "re-measure every arm against its own re-fitted guard" % (p["label"], own, ", ".join(fell + rose)))
+        return
     if fell:
         print("  GUARD FELL vs %s (%s; cross-FSC %s) - overfitting signature: do not stack another round; "
               "review/revert" % (p["label"], own, ", ".join(fell + rose)))

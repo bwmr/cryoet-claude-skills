@@ -120,8 +120,9 @@ runs locally.
    `cryoet_submit gpu 4 04:00:00 "${CLAUDE_SKILL_DIR}/scripts/mcore_round.sbatch" <popdir>/round_r1.env`.
    The job: lock -> box-128 check -> snapshot -> [EstimateWeights] -> MCore `--port $(cryoet_port)` -> audit (log
    "Final score" count, `xml_diff.py`) -> save round -> own-FSC + fscrand_hi + cross-FSC appended to
-   `rounds_measured.csv` with a `GUARD ok|FELL` line vs the previous row on the same guard map. The audit runs even if
-   MCore fails; the job still fails with MCore's exit code.
+   `rounds_measured.csv` with a `GUARD ok|FELL|REGISTRATION` line vs the previous row on the same guard map
+   (REGISTRATION = drop already at 20 A: the map frame moved, re-fit the guard). The audit runs even if MCore fails;
+   the job still fails with MCore's exit code.
    Continue while the RELION-mask FSC improves AND cross-FSC does not fall; add a term group only after the previous
    set plateaus; stop at gains of a few hundredths of an A.
 5. **Weights round (optional, late)**: after geometry/CTF plateau, `WEIGHTS="--resolve_items"` (per tilt series) or

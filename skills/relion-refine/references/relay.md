@@ -81,7 +81,7 @@ and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`)
 - **Offset units are export PIXELS** (current Relay labels them px; older builds said Angstrom. Verified: `OffsetRange` 5, `OffsetSampling` 1 ->
   `--offset_range 5 --offset_step 2`, and RELION's `run_sampling.star` stored `_rlnOffsetRangeOriginal` = 5 x and
   `_rlnOffsetStepOriginal` = 2 x the export pixel size in A). Same values as the direct skill; they scale with the pixel size.
-- **Never in `AdditionalArguments`:** `--maxsig`, `--delete_intermediate`, `--preread_images` together with a scratch path,
+- **Never in `AdditionalArguments`:** `--maxsig`, `--always_cc` (SKILL.md "Never"), `--delete_intermediate`, `--preread_images` together with a scratch path,
   `--denovo_3dref` (use the Initial reference job).
 
 ## 3. Procedure
