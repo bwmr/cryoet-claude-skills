@@ -75,6 +75,9 @@ Record: `project_state.py add <PROJECT> particle_sets '{"name": "...", "star": "
    `rlnImagePixelSize`: the per-particle `rlnDetectorPixelSize` there is the stale picking pixel (symptom: "kept 0").
    A subunit template also hits the full particles (here 315 of 451 50S picks lay on current 70S): compare subunit
    picks only after `--exclude-near` the full-particle picks.
+   The reverse happens too: at bin4 with Nyquist-filtered templates the 70S template picked ~30% of the current 50S
+   (330 of 1,109 in 4 tomograms, vs 52 for the old bin8 picks) - count new full-particle picks that sit on current
+   subunit particles separately; only classification separates them.
 5. **Validate before replacing anything**: export/extract a coarse set (relion-refine), reconstruct from the TM angles
    (no alignment) or refine 1 class with local searches, then classify without alignment to drop junk
    (relion-refine `references/classification.md`). Only then compare with the current set by tomogram + coordinates
