@@ -43,6 +43,17 @@ source (`Refund/Jobs/M/*`); items marked UNTESTED have not run on a real Relay j
   trajectories for a new species) is not available. Get species exports M's table with the FIRST temporal sample only.
   A new pixel size or particle set from an M population therefore loses the trajectories in Relay: say so, and offer
   the direct backend for that swap.
+- **Tilt movies write OUTSIDE the isolation.** `RefineTiltMovies` re-exports every tilt's average (+ even/odd) and
+  movie XML (`TiltSeries.MPARefinement.cs` `tiltMovie.ExportMovie`) into the Motion & CTF job's folder (`relay/<J>/average`,
+  `relay/<J>/*.xml`), which every downstream job reads; the population copy does not cover it. In one live run this
+  replaced 2,037 of 2,080 averages with bin-2 copies carrying the tilt-movie motion: a later it0 lost 0.4 A, and the
+  one series left half-done (mixed average sizes) stalled every M job at "Loading tilt series and masks...". M also
+  opens the frames at `<TiltSeries DataDirectory>/<MoviePath>` (the Motion & CTF folder), not at the movie XML's
+  `DataDirectory`. Before a tilt-movie round, back up `average/` (+ even/odd) and the movie XMLs, and run it only when
+  you can afford to restore them; otherwise skip tilt movies (they did not help in the live run: 7.12 -> 7.20 A, guard
+  fell). To restore: re-run the Motion & CTF command into a scratch processing folder (it reproduced the surviving
+  originals byte-for-byte), compare with any untouched originals, then move the files in. A `--strict` fs_motion run
+  reports FAILED if the frames folder holds `*_gain.tiff` files; check that the failures are only those.
 - **Half-maps cannot come back into Relay** (Import map takes one map): measure M's half-maps with the read-only
   helpers (section 3) and the relion-refine direct `postprocess.sbatch`, never with a Relay Post-processing job.
 
@@ -205,6 +216,17 @@ and against an external EMDB map of the same complex (EMD-12334, hand-checked), 
   branches from the same parent, and measure every species after the first job.
 - `CUFFT_INTERNAL_ERROR` in M's std.err about a second before the final writes is benign when the job finishes and
   the half-maps are written.
+- **A fresh population that keeps M's geometry:** Get tilt series (in-process, LOCAL queue only; `DataSourceId` is the
+  INDEX of the source, not a job id) -> Create population -> Create data source gives XMLs byte-identical to the
+  parent's. Get species (`SpeciesId` = index) gives the M poses as a ParticleSet for Create species. Use this to put
+  every species at a new pixel size without mixing sizes. Modify species changes only the header pixel size; never use
+  it to resample.
+- **MCore limits:** the worker stall timeout is fixed at 120 s, and a series that stalls 4 times is "poisoned". Relay
+  then marks the job Failed even though the half-maps are written, so check `species/*/` before re-running.
+  `continue_job` is not supported for M. The task dir is forced to `<job>/tasks`, so node-local scratch cannot be used.
+  When a series stalls in several jobs, check its inputs (average sizes, paths) before blaming the GPUs.
+- **Masks that cut through a complex (50S/30S body masks) need a soft measurement mask.** Dilate and give a cosine edge
+  of several pixels before FSC; the sharp split masks gave fscrand ~0.4. Bodies gained only ~0.1 A in their region.
 - A Create mask with a fixed threshold taken from another map's scale gave an EMPTY mask: check every binary mask's
   volume against the expected one (`make_binary_mask.py --mw-kda`) before Create species.
 

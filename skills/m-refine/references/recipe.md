@@ -12,7 +12,7 @@ parameters were also refined. At the beginning of iteration 4, reference-based t
 | it0 | `--iter 0` (create_population) | none |
 | it1-2 | `--refine_stageangles --refine_imagewarp WxH --refine_volumewarp XxYxZxT --refine_particles` | `GridAngle:GridMovement:GridVolumeWarp` |
 | it3 | + `--ctf_defocus` (only if the species is finer than `--ctf_minresolution`, default 8 A) | + `GridCTF` |
-| it4+ | + `--refine_tiltmovies` (slow; needs the original tilt movies) | same |
+| it4+ | + `--refine_tiltmovies` (slow; needs the original tilt movies; OVERWRITES the shared frame averages + movie XMLs: back them up first, see relay.md section 0) | same |
 | later | + `--refine_mag` (slow) | + `MagnificationCorrection` |
 | later | + `--ctf_zernike3` (beam tilt, trefoil) | + `ZernikeCoeffsOdd` |
 | optional | `WEIGHTS="--resolve_items"` or `"--resolve_frames"` (EstimateWeights), then MCore | auto-added weight terms |
