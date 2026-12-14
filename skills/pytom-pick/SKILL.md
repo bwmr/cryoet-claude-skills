@@ -45,6 +45,10 @@ Record: `project_state.py add <PROJECT> particle_sets '{"name": "...", "star": "
 ## 3. Always ask
 1. **Which tomograms** (arm / Relay job, pixel tag) and confirm the XML folder of the same geometry. Pixel: bin8
    (~10-11 A) is the cheap default for large complexes (ribosomes); bin4 costs ~4-8x per tomogram (section 6).
+   bin8 finds the easy particles but misses harder ones: on refined geometry with Nyquist-filtered own templates,
+   bin8 re-found 95% of the bin4 picks that matched the existing set but only 58% of the bin4 picks that
+   subset backprojection had confirmed as new real particles (they scored just below the bin8 automatic cut-off).
+   For a re-pick that should ADD particles, test bin4 on a few tomograms first.
 2. **Template source**: own map (best) > SPA/EMDB map > `molmap` from a model (worst). Own map = half-maps of the best
    refinement, low-passed to the TM Nyquist (2 x pixel) or coarser.
 3. **Particle diameter** per species (A) and **how many GPUs in parallel** (array `%N`).
