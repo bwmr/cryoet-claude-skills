@@ -97,6 +97,11 @@ Refined geometry (M, or a better alignment arm) gives better tomograms, and a re
   at the TM pixel; regenerate them when the tomogram size or pixel changed.
 - Judge by validated particles, not peak counts: new picks that survive classification and a refinement on ONE mask
   with ONE reference, compared with the existing set (same particle count control if possible).
+- Fastest decisive check: after K=1 local alignment, backproject the new picks by category (on nothing / on another
+  species) next to size-matched subsets of the re-found picks (relion-refine `references/classification.md`, "Are
+  new picks real?"); the no-align class sweep may not separate anything. Data point (10 tomograms, M J151 geometry,
+  bin4, own lp11.3 templates): 70S re-found 95% of the current set, and the 582 picks on nothing were real 70S
+  (+13%); the 562 on current 50S were 50S - drop full-particle picks within ~50 A of a current subunit pick.
 
 ## 6. Costs (pytom-match-pick 0.14, 10 deg, random-phase correction on)
 - bin8 (11.3 A, ~500 px Z): ~10 min per tomogram per species on one GPU, 16 GB RAM.

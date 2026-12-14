@@ -15,7 +15,8 @@
    SKILL.md step 5c) - it should already look like the target when the picks carry template-matching angles. If not:
    de novo model (lessons "Initial models").
 2. **Fast alignment = Class3D K=1, local searches** (`ALIGN=1 K=1`): `--sigma_ang 3 --healpix_order 3`, offsets
-   range 2 / step 1 export px (TM centred them), `--particle_diameter` ~90% of the box in A,
+   range 2 / step 1 export px (TM centred them), `--particle_diameter` ~90% of the box in A, on GPU MPI ranks = GPUs
+   + 1 (exclusive-process GPUs: 3 ranks on 1 GPU die with "CUDA-capable device(s) is/are busy or unavailable"),
    `--strict_highres_exp` = the binned Nyquist (2 x export pixel: no overfitting on noise), `--ctf_intact_first_peak`
    in the first coarse round, `--ini_high` 40-50 A. Cheaper than Refine3D (no half-set machinery); not gold-standard,
    so its resolution is only a guide. Watch `_rlnCurrentResolution` per iteration and take the iteration where it
@@ -26,6 +27,11 @@
    classes, more noise fitting). 25 iterations; converged when `_rlnChangesOptimalClasses` flattens near 0 (often
    ~iteration 20). Read class sizes + resolutions with `relion_star_printtable run_itNNN_model.star
    data_model_classes rlnClassDistribution rlnEstimatedResolution`, then LOOK at the classes (ChimeraX, same level).
+   **Failure signature** (seen at bin4, box 96, 41-tilt 2D stacks, 5.6k 70S re-picks): all K classes ~1/K, sizes frozen
+   from iteration 2, `_rlnMaxValueProbDistribution` = 1.0 for every particle, class maps more different the higher T
+   (CC 0.91 at T 0.5 -> 0.52 at T 4) = random splits fitted to noise. Check it by cross-tabulating classes against
+   anything known (pick category, TM score, tomogram): equal mixes in every class = nothing separated. Then use the
+   subset test below instead of reading the class maps.
 4. **Select** classes (Relay: `select_3d_classes`; direct: filter `run_itNNN_data.star` on `_rlnClassNumber`), keeping
    generously at bin4. Re-refine the subset with Refine3D (gold-standard), then judge on ONE mask.
 
@@ -41,6 +47,18 @@ CPU (5 MPI x 4 threads) -> classes 51/26/14/5/4%; three were real states (P-tRNA
 head swivel), two (9%) junk-like. In M, all-particles-with-RELION-poses 7.96 A vs classes 1-3 (91%) 7.92 A vs class 3
 alone (51%) 8.32 A -> dropping junk gained 0.04 A; states were not the global limit at 7-8 A. Pattern: add the
 subset AND an "all particles, same poses" control species/run, compare those two only.
+
+## Are new picks real? Subset backprojection with size-matched controls
+Works where unsupervised classification fails, and answers the re-pick question directly. After the K=1 alignment,
+split its `run_itNNN_data.star` by category (new picks on nothing / new picks on another species / picks that
+match the current set) and draw 3 random size-matched subsets of the matched picks as controls. Backproject each
+with its aligned poses: `relion_refine_mpi --ios <subset opt set> --ref <K=1 map> --K 1 --iter 1 --skip_align`
+(minutes on CPU; `relion_reconstruct` does not read tomo optimisation sets). Low-pass ~25 A, normalise in the
+mask, compare: CC with each control (controls among themselves = the noise floor), and density in the parts that
+tell the species apart. Example (70S re-picks, 10 tomograms, bin4, 25 A): controls CC 0.972 with each other, 30S/50S
+lobe ratio 0.64-0.69. Picks on nothing (582): CC 0.96, ratio 0.64 -> real 70S, +13%. Picks on current 50S (562):
+CC 0.83, ratio 0.08 -> 50S subunits hit by the 70S template; no 30S grew from the 70S reference, so the alignment
+did not create one (reference-bias control). Scripts: the re-pick project's `subset_recon/{make_subsets,compare}.py`.
 
 ## Postprocess at low resolution
 `--auto_bfac` needs a Guinier range: it is unreliable worse than ~6 A. Use a fixed B (`ADHOC_BFAC`, e.g. -75 near
