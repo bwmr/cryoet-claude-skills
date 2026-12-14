@@ -225,6 +225,19 @@ and against an external EMDB map of the same complex (EMD-12334, hand-checked), 
   then marks the job Failed even though the half-maps are written, so check `species/*/` before re-running.
   `continue_job` is not supported for M. The task dir is forced to `<job>/tasks`, so node-local scratch cannot be used.
   When a series stalls in several jobs, check its inputs (average sizes, paths) before blaming the GPUs.
+- **Once the geometry plateaus, particle selection beats more terms.** In the live run the 50S gained 0.75 A
+  (10.2 -> 9.45, guard up) from a no-alignment class3D of its RELION particles (K5, T4, its own mask; keep the
+  sharp class, 61%), tested in M against a same-pose control species. The full M course on the clean set
+  (poses, geometry + CTF + mag, re-fitted weights, CtfZernike3) then added < 0.2 A, and Zernike3 / weight
+  re-fits were identical to their controls at 7-10 A. So try selection on the weakest species before spending
+  rounds on terms.
+- **Test "rescued" and "trimmed" subsets in M before adopting them.** A supervised local-alignment rescue put 81%
+  of the discarded classes back into the good class, yet adding them made the map worse (10.09 vs 9.45 A).
+  Re-classifying the good class at T 4 and T 8 gave splits that agreed on only 60% of the particles; the subsets
+  gained < 0.1 A over the same-pose control, i.e. the weak classes were noise. Run two T values and only act on
+  classes both find.
+- **Get species keeps only the first temporal sample.** A species rebuilt from it starts ~0.2 A worse (70S 7.12 ->
+  7.32); one poses-only round (3 iter) restores it. Start any new-population branch with that round.
 - **Masks that cut through a complex (50S/30S body masks) need a soft measurement mask.** Dilate and give a cosine edge
   of several pixels before FSC; the sharp split masks gave fscrand ~0.4. Bodies gained only ~0.1 A in their region.
 - A Create mask with a fixed threshold taken from another map's scale gave an EMPTY mask: check every binary mask's
