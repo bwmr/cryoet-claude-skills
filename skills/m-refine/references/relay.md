@@ -33,6 +33,9 @@ source (`Refund/Jobs/M/*`); items marked UNTESTED have not run on a real Relay j
 - **Re-running a parent does not need the children reset.** Queued (Waiting) children pick up the parent's new
   outputs when it finishes; leave them queued (never abort/clear them just because a parent failed or is re-run).
   `clear_job` is refused while any dependent is queued, and a Waiting job cannot be rewired or reconfigured.
+- **`delete_job` removes the job directory and does NOT check dependents:** deleting a parent silently
+  disconnects its children (seen 2026-12-14). Before a cleanup, walk `get_job` outputs and delete leaves first;
+  never delete a job whose descendants are kept. Save the job notes to a file first; they go with the job.
 - **Label branches and fixes.** When several parallel branches are queued for an A/B test, or a job replaces a wrong
   one, set an alias and a short note on each (`update_job_info`: what it varies, e.g. "3x3 imagegrid, volwarp 6x8";
   the result once measured) instead of the default "Clone of J..". Notes replace existing text: read them first and
