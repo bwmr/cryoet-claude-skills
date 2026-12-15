@@ -57,6 +57,13 @@ source (`Refund/Jobs/M/*`); items marked UNTESTED have not run on a real Relay j
   fell). To restore: re-run the Motion & CTF command into a scratch processing folder (it reproduced the surviving
   originals byte-for-byte), compare with any untouched originals, then move the files in. A `--strict` fs_motion run
   reports FAILED if the frames folder holds `*_gain.tiff` files; check that the failures are only those.
+  Second dataset (dense, ~300 particles/TS, 70S + 50S species, after geometry + per-tilt defocus): tilt movies again
+  worse on both species (5.83 -> 5.88 A and 6.88 -> 6.93 A, external guard fell by up to 0.05 at 6.5 A). The rewritten
+  averages were half-size but kept the full-resolution pixel size in the MRC header. If the Motion & CTF folder holds
+  no raw frames (frames imported from elsewhere), M needs them there: symlink each `<movie>.tiff` into it before the
+  round, remove the links after. Simpler restore than re-running Motion & CTF: an `rsync -a` copy of `average/*.mrc`,
+  `*_motion.json` and the movie XMLs taken right before the round (~100 GB for 2,262 K3 tilts without even/odd),
+  copied back and checked by name + size (XMLs byte-identical). Tilt movies have not helped on any dataset so far: offer them only on request.
 - **Half-maps cannot come back into Relay** (Import map takes one map): measure M's half-maps with the read-only
   helpers (section 3) and the relion-refine direct `postprocess.sbatch`, never with a Relay Post-processing job.
 
@@ -179,6 +186,12 @@ and against an external EMDB map of the same complex (EMD-12334, hand-checked), 
 - Rejected (each a branch, judged against its parent): per-tilt defocus with `CtfMinResolution` raised to 10 at ~9.5 A
   (no gain, astigmatism angle swung 60+ deg); re-fitting per-TILT weights after the geometry moved (worse, twice); per-tilt
   + per-series together after r4 (worse). Fit per-tilt weights once after r1, per-series weights after a plateau.
+- Dense second dataset (47 series, ~15k 70S + ~8k 50S, 2.832 A): three weights arms from the same plateaued parent,
+  each Estimate weights -> M `Iterations` 0. Own FSC0.143 moved by at most 0.05 A in every arm; the external cross-FSC
+  separated them: per-series x per-tilt (`ResolveItems` + `ResolveTilts`) > per-tilt > per-series (FSC=0.5 vs the EMDB
+  map 7.48 -> 7.11 A for the 70S). One arm's 50S read 6.46 A on the fixed mask with fscrand_hi 0.053; relion_postprocess
+  on the same halves gave 6.84 A (fscrand 0.021): treat a sudden own-FSC jump after weights as suspect until
+  postprocessed. With many series, compare all three arms; the 6-series result above is not general.
 - **Magnification = pixel-size calibration.** `RefineMag` settled the anisotropic part in two rounds, but the isotropic part
   moved only ~0.1-0.2% per MCore invocation (`Iterations` 9 moved it no faster than 3) and needed ~25 rounds to settle at a
   few percent, while the own FSC kept improving slowly. A voxel-size scan of the maps against the EMDB map (ChimeraX
