@@ -17,9 +17,10 @@
 2. **Fast alignment = Class3D K=1, local searches** (`ALIGN=1 K=1`): `--sigma_ang 3 --healpix_order 3`, offsets
    range 2 / step 1 export px (TM centred them), `--particle_diameter` ~90% of the box in A, on GPU MPI ranks = GPUs
    + 1 (exclusive-process GPUs: 3 ranks on 1 GPU die with "CUDA-capable device(s) is/are busy or unavailable"),
-   `--strict_highres_exp` = the binned Nyquist (2 x export pixel: no overfitting on noise), `--ctf_intact_first_peak`
-   in the first coarse round (its map then keeps the CTF-damped low frequencies: fine for poses, but do not use it as
-   a reference next to `--ctf` maps, see "Supervised classification"), `--ini_high` 40-50 A. Cheaper than Refine3D (no half-set machinery); not gold-standard,
+   `--strict_highres_exp` = the binned Nyquist (2 x export pixel: no overfitting on noise), `--ini_high` 40-50 A.
+   TomoGuide adds `--ctf_intact_first_peak` in the first coarse round; on 3D pseudo-subtomograms it has no effect, on
+   premultiplied 2D stacks (WarpTools default) it damps the low frequencies by <CTF^2> (lessons "ctf_intact_first_peak"):
+   leave it off for Warp particle series. Cheaper than Refine3D (no half-set machinery); not gold-standard,
    so its resolution is only a guide. Watch `_rlnCurrentResolution` per iteration and take the iteration where it
    stops improving (and the map looks better, not only the number).
 3. **Classification without alignment** (`ALIGN=0`, CPU): input = the chosen iteration's `run_itNNN_data.star` (poses)
