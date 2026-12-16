@@ -49,6 +49,18 @@ spectral shape). Fix: all refs as backprojections with one recipe (for the main 
 subset of good picks), `--ctf_intact_first_peak` off. Read the class sizes after iteration 1-2 and abort if one class
 takes everything.
 
+A class seeded with a species that is rare in the set (here 50S, after the picks on known 50S were removed) drifts
+into the main species within ~5-20 iterations (CC 0.99 with the 70S ref): read its map, not its label. Data point
+(19.6k 70S re-picks, bin4 box 96, refs 70S / 50S / junk all `--ctf` backprojections, local +/-10 deg, T 4, 20 it):
+premultiplied stacks with `--ctf_intact_first_peak` off -> junk class empty, everything in class 1 by iteration 10
+(removed nothing); the same picks exported `--dont_premultiply` (Relay Beam) with the flag ON -> junk class 14%:
+94% of a tomogram known to be junk, 3% of the previously refined picks, ~1/3 of the new picks. Only one pair of runs
+(two things changed), so treat it as a hint, not a rule.
+**Validate a junk class** before dropping it: backproject the new picks it took vs those it left (aligned poses,
+size-matched kept controls; "Are new picks real?" below). Here: left = CC 0.989 (floor 0.994), contrast above the
+controls; taken = CC 0.79 (floor 0.99), half the contrast -> ~half junk, so dropping it trades ~1,000 real particles
+for ~1,000-1,300 junk. Group-level validation alone had missed that junk share (it averaged over it).
+
 ## Masks for classification/refinement
 Create from a good class map low-passed a little coarser than its resolution (e.g. 25 A at ~20 A), binarise at a LOW
 threshold (all low-resolution features inside), extend ~3 px, soft edge; check the enclosed volume (SKILL.md: masks
