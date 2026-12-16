@@ -115,6 +115,10 @@ Refined geometry (M, or a better alignment arm) gives better tomograms, and a re
   only needs extraction: resubmit it (matching is skipped), 1 h.
 - Extraction (`pytom_extract_candidates.py`) runs ~2 s per candidate on a GPU node: `-n 2000` with a low cut-off can
   take ~1 h; it stops at the automatic cut-off (~450 candidates per bin4 tomogram here, ~15 min).
+- Other thresholds: `--tophat-filter`, and CellArchLab's `tm_find_thresh` (a line fit to the sorted voxel scores)
+  as an alternative cut-off. Neither beat the automatic cut-off for 70S at bin4: tophat lost most real particles,
+  and `tm_find_thresh` depended on tol per tomogram and needed ~100 GB at defaults. How to run them and the numbers
+  are in `references/notes.md`, Extraction.
 - 7 deg instead of 10 deg ~3x; random-phase correction ~2x; a spherical mask or symmetry is cheaper.
 
 ## 7. Rules
