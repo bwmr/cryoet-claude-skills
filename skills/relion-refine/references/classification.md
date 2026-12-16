@@ -35,6 +35,18 @@
 4. **Select** classes (Relay: `select_3d_classes`; direct: filter `run_itNNN_data.star` on `_rlnClassNumber`), keeping
    generously at bin4. Re-refine the subset with Refine3D (gold-standard), then judge on ONE mask.
 
+## Supervised classification (one reference per class)
+Seeding classes with known maps (e.g. 70S / 50S / junk) only works when every reference is made the SAME way: same
+reconstruction recipe, same CTF handling, similar particle count, same frame. Check the amplitudes in a few resolution
+bands (inside the mask) before queuing; they should agree within tens of percent below ~30 A. Failure seen here:
+70S ref = a K=1 alignment map made with `--ctf_intact_first_peak` (30-200x less amplitude below 30 A than `--ctf`
+backprojections; looks edge-enhanced, bright rims around a grey interior), 50S/junk refs = `--ctf` backprojections,
+classification also with `--ctf_intact_first_peak` -> class 1 took 100% from iteration 1, the other classes emptied
+and stayed dead (an empty class reconstructs to zero). `--firstiter_cc` does not rescue it (it removes scale, not
+spectral shape). Fix: all refs as backprojections with one recipe (for the main species, a random size-matched
+subset of good picks), `--ctf_intact_first_peak` off. Read the class sizes after iteration 1-2 and abort if one class
+takes everything.
+
 ## Masks for classification/refinement
 Create from a good class map low-passed a little coarser than its resolution (e.g. 25 A at ~20 A), binarise at a LOW
 threshold (all low-resolution features inside), extend ~3 px, soft edge; check the enclosed volume (SKILL.md: masks
