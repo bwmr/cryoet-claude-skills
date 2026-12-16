@@ -185,6 +185,12 @@ and against an external EMDB map of the same complex (EMD-12334, hand-checked), 
 
 - Two species from different exports: Create species at the SAME `AngPixResample` (see lessons.md); the 50S set had
   50S particles that were really 70S removed beforehand (overlap within 50 A, compared in A).
+- **Carrying a species into a new population** (Get species -> Create species, keeps its M poses): Get species'
+  half-maps are at the species' resampled pixel and box (here 2.832 A/px, box 170), so the RELION mask that the
+  original Create species used (4.248 A/px, box 128) no longer fits: MTools fails with "Half-map and mask pixel sizes
+  don't match (2.832 vs. 4.248)". Get species exports no mask; Import mask the species' own
+  `<population dir>/species/<name>/<name>_mask.mrc` (copy it out of the live population first). When cloning a Create
+  species job and swapping its Map, check that the Mask's pixel and box match the new Map.
 - it0 7.6 min, geometry rounds (stage angles + image warp + poses, 3 iterations) 14-26 min on 2 GPUs: 1 h queue.
   it0 70S 8.91 A vs RELION 8.48 (same mask), r1 7.82 A; 50S 11.44 -> 11.40.
 - The XMLs carried a 3x3 image-warp field from local tilt alignment. Resampling it to a FINER grid (4x6) in r1 measured
