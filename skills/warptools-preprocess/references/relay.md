@@ -37,11 +37,15 @@ The director's PROJECT directory (holds `cryoet_project.json`) may be that space
 | drop series/tilts | Deselect tilts | rewrites tomostars | light | interactive: needs the UI, not parameters |
 | align (pick one or more) | Etomo alignment / AreTomo 2 | `ts_etomo_patches` or `ts_etomo_fiducials` / `ts_aretomo` or `ts_aretomo3` | heavy (GPU) | `DataSetTs` <- import (or deselect) `DataSetTs`; out `TiltSeries` |
 | external alignment | Create tilt stack, then Import alignments | `ts_stack`, then `ts_import_alignments` | heavy | stack `DataSetTs` <- import; Import alignments `TiltSeries` <- stack `TiltSeries` |
+| refine alignment (optional) | MissAlignment | iterative alignment refinement (`iter0..N`, `*_alignment_loss.json`) | heavy (GPU) | `TiltSeries` <- aligner `TiltSeries`; out `TiltSeries` WITHOUT CTF: a CTF job must follow |
 | CTF + hand | CTF estimation (Tilt-series.CTF) | `ts_ctf` | heavy (GPU) | `TiltSeries` <- aligner `TiltSeries`; out `TiltSeries` |
 | tomograms | Reconstruct tomograms | `ts_reconstruct` | heavy (GPU) | `TiltSeries` <- CTF `TiltSeries`; out `Tomograms` |
 | M-refined XMLs back | Import Warp metadata | copies XMLs | light | `TiltSeries` <- any TiltSeriesSet |
 
 Aligners start fresh XMLs from the tomostars: they must hang off the import (or deselect) job, never off a CTF output.
+The same holds for a **MissAlignment** refinement job hung off an aligner: its XMLs carry no tilt-series CTF, so the
+CTF job goes AFTER MissAlignment (aligner -> MissAlignment -> CTF estimation -> Reconstruct / template matching), never
+before it (see "Failures" below).
 Several aligners off one import job are the Relay equivalent of `--variant` arms (separate directories, no collisions);
 connect a CTF job (and a Reconstruct job) to each arm. Particle export (`Extract particles`) belongs to relion-refine.
 
@@ -177,6 +181,17 @@ by job id and port, not by directory: keep the ids.
   `MetaDataTable::read: File SW-5-20-1_1.5xMIC/<id>/particles.star does not exist`. Renaming the folder to
   `SW-5-20-1_1-5xMIC` and re-running (clone) gave correct `<id>/particles.star` paths. Check a fresh Extract output's
   `particles_optimisation_set.star`: its paths must start with the job id. Ask the user before naming or renaming a space root.
+- **MissAlignment output has no CTF; template matching on it fails.** Tomograms and XMLs from an aligner ->
+  MissAlignment -> Reconstruct chain without a CTF job came out with placeholder CTF in every XML (`<Param
+  Name="Defocus" Value="1">`, a 1x1x1 `<GridCTF>` with `Value="0"`), and pytom template matching with `--warp-xml-file`
+  on them failed (real run, two acquisition days). Seen with an Etomo and with an Import alignments job upstream; in
+  both, the XMLs going INTO MissAlignment had no CTF either, so whether MissAlignment would also drop an existing CTF
+  fit is not settled - treat its output as CTF-free either way. Fix: connect a CTF estimation job to the MissAlignment
+  output and reconstruct from the CTF job (re-run the Reconstruct job; tomograms reconstructed without CTF are not
+  phase-flipped). Point everything that reads XMLs (template matching, extraction, M) at the CTF job's XMLs, not the
+  MissAlignment job's. Check before any downstream step: `grep -c 'Node' <xml>` inside `<GridCTF>` should equal the
+  tilt count, with defocus values in um (e.g. 2-4), not one node of 0. MissAlignment XMLs imported from a manual run
+  in which `ts_ctf` ran afterwards (Pattern B) are fine: check the same way.
 - **Import Warp metadata "46 metadata files match no tilt series"**: harmless when the folder holds more series than your
   subset; the line that matters is `Replaced metadata for N of N tilt series`, near the TOP of the log.
 - **QC works on Relay job directories**: `qc_summary.py <space root>/<job id> --cs <Cs>` on the CTF or Reconstruct job
