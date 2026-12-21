@@ -8,6 +8,10 @@ Behaviour below was read from, or confirmed against, the Warp 2.0 source; re-che
 - **Iter 0 = transfer cost.** M iter 0 on RELION's poses, measured on RELION's mask, should land within a few tenths
   of an A of the RELION result. A larger gap means a transfer problem (pixel size in the half-map headers, mask grid,
   particle coordinates units, hand).
+- **Cross-FSC ~0 against the guard = frame offset, not a bad map.** A species created from a RELION refinement whose
+  frame differs from the guard's (relion-refine lessons: local-only refine keeps the priors' frame) measures ~0.08 at
+  20 A. Fit the half-maps rigidly into the guard/mask frame first, then measure. `measure_halfmaps.py`'s GUARD verdict
+  between a RELION row and an M iteration-0 row is not meaningful (nothing was fitted in between).
 - **M's stored *_mask.mrc is the tight BINARY input** - measuring on it gives fscrand_hi far above 0.05.
 - **Rescale a mask by pixel size before padding** to a different box, or it shrinks in A and fakes a better number
   (fscrand_hi jumps). `measure_halfmaps.py` does this.

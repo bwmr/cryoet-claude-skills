@@ -116,6 +116,14 @@ detail is in `worked-example-empiar10499.md`.
   `postprocess.sbatch HALF1=.. HALF2=..`.
 - **Rescale a mask by pixel size before padding** it into a bigger box; padding alone shrinks it in Angstrom and
   gives a fake high resolution (with fscrand_hi far above 0.05).
+- **A local-only refinement keeps the frame of its PRIORS, not of the reference.** Refine3D with `--sigma_ang`
+  (local searches from the first iteration) on particles whose poses come from another frame (template matching,
+  another refinement) reconstructs in that frame: seen 8.8 deg / 4.4 A off the reference's frame, carried unchanged
+  through M. Symptom: the map looks right and its own FSC is fine, but the cross-FSC against an external guard in the
+  old frame is ~0 (0.08 at 20 A instead of ~0.8) and a fixed mask from the old frame sits off the density. Fix before
+  measuring: one rigid fit (rotation + shift) of the half-map average onto the old-frame map, applied to both halves
+  (the re-pick project's `frame_fit/fit_into_frame.py`); prevent it with a first global iteration (no `--sigma_ang`)
+  or by re-expressing the priors in the reference frame.
 - **Cross-half duplicates** (re-picks within ~20 A in opposite halves) correlate the half-maps directly; a few
   hundred pairs in tens of thousands can make a ~7 A map read ~5 A. fscrand_hi cannot see it; the FSC plateaus at
   0.10-0.14 toward Nyquist instead of decaying. Audit before every refinement; it cannot be undone after.
