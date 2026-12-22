@@ -15,11 +15,23 @@ Each entry: the rule, the symptom if you get it wrong, and the check. Concrete n
   weighted-mean residual is tens of nm instead of ~1 nm on every series, and IMOD's align.log says "rotation angle
   seems to be closer to <X>". Fix: `OVERRIDE_AXIS=1 TILT_AXIS=<MDOC axis - 90>` (or IMOD's suggested value). Confirm on
   ONE series (residual drops to ~1 nm) before the batch; never trust the MDOC axis blindly when the sizes disagree.
+- **Tilt axis 180 deg off (sign error, e.g. +95 vs -95).** Alignment residuals look normal, but the tomograms are
+  mirrored. MDOC axis values are often wrong in sign. Check: if the defocus-hand check says 'flip' on a fresh default
+  import, rule out a 180-deg axis error (ask the facility / a known-hand dataset from the same scope) before flipping;
+  a chiral reference (ribosome) settles it downstream (relion-refine hand test, pytom-pick template-hand test).
 - **Archive metadata can be wrong** (pixel type, image size, even pixel size). The image header is authoritative;
   confirm pixel size with the user / deposition paper.
 - **Gain orientation.** The gain must match the movies' header dims and orientation (`--gain_flip_x/_y`,
   `--gain_transpose`). Symptom of a wrong flip: a fixed-pattern grid / stripes in the averages and poor CTF fits.
   Check: average one movie each way, or compare a gain-corrected average for residual detector pattern.
+- **Several gain references in one dataset** (e.g. sessions before/after a detector service; EMPIAR-11830 has 6 + 27
+  series on two gains). One `GAIN_PATH` per frame-series settings: process each gain group as its own frame-series
+  settings (own movie list), then import all into one tilt-series project (tomostars) for export. Symptom of the
+  wrong gain: fixed-pattern stripes/grid in the averages of one group only. EER frame counts can also differ between
+  groups (e.g. 308 vs 350): check `--eer_ngroups` gives a sensible dose per group for each.
+- **Choosing `--eer_ngroups`.** Aim for ~0.5 e-/px per group: frames per group = 0.5 / (dose per tilt [e-/A^2] x
+  pixel^2 [A^2] / EER frames per movie); groups = EER frames / that. Example (TomoGuide): 3.5 e-/A^2, 1.91 A, 308
+  frames -> 12 frames per group -> ~25 groups. NFRAMES (motion-grid temporal nodes) = that group count.
 - **SubFramePath extension not on disk** (e.g. `.eer` in the MDOC, `.mrc` files) -> every tilt "file not found", the
   worker blacklisted, alignment spinning forever. Rewrite COPIES of the MDOCs.
 - **Dose order** comes from MDOC DateTime x `--tilt_exposure` (per tilt), not ExposureDose. DateTime must exist; check
@@ -43,7 +55,11 @@ Each entry: the rule, the symptom if you get it wrong, and the check. Concrete n
 - `ts_etomo_patches` has no `--patch_x/--patch_y` in current builds (older examples used them) - check `--help`.
 - IMOD residuals compare only WITHIN a method: patch tracking and bead tracking fit different numbers of points and
   variables, so residuals can differ several-fold for reasons unrelated to quality.
-- Large per-tilt shifts can be real stage jumps; confirm with a second alignment method before discarding a tilt.
+- **Tilt curation** beyond `--min_intensity` / `--min_fov`: drop tilts shifted by more than ~15% of the field of
+  view, blacked out (grid bar, lamella edge, often the highest tilts) or blurred (failed motion correction). Large
+  per-tilt shifts can also be real stage jumps: confirm with a second alignment method before discarding a tilt.
+- This workflow prefers MISS patch-tracking (Relay "MissAlignment") alignments; a per-tomogram AreTomo thickness
+  (`--alignz` measured per lamella) is the AreTomo-side alternative, not pursued here.
 - Failed series (no .xf in tiltstack/) - exclude them before CTF. A series with a huge prealignment offset can crash
   ts_ctf; rerun the others with `--series`.
 - AreTomo3: occasional segfaults succeed on retry; intermediate stacks are tens of GB per run, so the templates pass
@@ -76,6 +92,9 @@ Each entry: the rule, the symptom if you get it wrong, and the check. Concrete n
   and mirrored under the particle mask; the correct hand fits clearly better. If the whole dataset comes out mirrored,
   flip the final maps (or the reference) consistently - do not change the tilt-series hand after the fact.
 - `--auto_hand` / `--set_auto` with one series returns rc 0 but is a weak call: provisional until the full run.
+- **Hand can change between sessions**: a camera/detector service or software update can flip the image orientation.
+  Series from one session share a hand; multi-session data: run the hand check per session (`--series`) and expect
+  one verdict per session, not necessarily one per dataset.
 
 ## Variants / processing folders
 - Inherited M products ride along when an arm is seeded from a folder M ever wrote into: image warp (GridMovement),

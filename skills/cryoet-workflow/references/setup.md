@@ -22,6 +22,8 @@ Config file: `~/.config/cryoet-skills/config.sh` (override `CRYOET_SKILLS_CONFIG
 - tomoDRGN: https://github.com/bpowell122/tomodrgn - `TOMODRGN_ENV`.
 - TeamTomo workflows: https://github.com/jtcarrion/teamtomo-workflows - `TEAMTOMO_REPO`, `TEAMTOMO_ENV`
   (teamtomo-preprocess's `env/install_env.sh` builds it).
+- pytom-match-pick (template matching): https://github.com/SBC-Utrecht/pytom-match-pick - `PYTOM_ENV`
+  (e.g. `module:pytom-match-pick/0.14.0`, or a conda env with `pip install pytom-match-pick[plotting]`).
 - ChimeraX: https://www.cgl.ucsf.edu/chimerax/ - usually on the user's own computer; `CHIMERAX_BIN`.
 - calc_level_ChimeraX (contour levels): https://github.com/mariacarreira/calc_level_ChimeraX - `CALC_LEVEL_REPO`.
 - Helper Python (`CRYOET_PYTHON`): any Python 3.8+ with numpy, scipy, mrcfile, matplotlib, e.g.

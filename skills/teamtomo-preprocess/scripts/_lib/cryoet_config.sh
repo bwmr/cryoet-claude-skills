@@ -68,13 +68,14 @@ cryoet_require() {
 }
 
 # cryoet_have STAGE : 0 if the optional stage's software is configured. Stages:
-#   warp relion m tomodrgn teamtomo chimerax aretomo3 imod noise2map calc_level jolt
+#   warp relion m tomodrgn teamtomo chimerax aretomo3 imod noise2map calc_level jolt pytom
 cryoet_have() {
   case "$1" in
     warp|m)    [ -n "${WARP_ENV_SCRIPT:-}" ] || command -v WarpTools >/dev/null 2>&1 ;;
     relion)    [ -n "${RELION_ENV_SCRIPT:-}" ] || command -v relion_refine_mpi >/dev/null 2>&1 ;;
     tomodrgn)  [ -n "${TOMODRGN_ENV:-}" ] || command -v tomodrgn >/dev/null 2>&1 ;;
     teamtomo)  [ -n "${TEAMTOMO_REPO:-}" ] && [ -d "${TEAMTOMO_REPO}" ] ;;
+    pytom)     [ -n "${PYTOM_ENV:-}" ] || command -v pytom_match_template.py >/dev/null 2>&1 ;;
     chimerax)  [ -n "${CHIMERAX_BIN:-}" ] ;;   # usually on the user's laptop: configured != present here
     aretomo3)  [ -n "${ARETOMO3_BIN:-}" ] || command -v AreTomo3 >/dev/null 2>&1 ;;
     imod)      [ -n "${IMOD_DIR:-}" ] || command -v tiltalign >/dev/null 2>&1 ;;
@@ -125,6 +126,8 @@ cryoet_activate() {
     tomodrgn) _cryoet_source_env "${TOMODRGN_ENV:-}" || return 1
               command -v tomodrgn >/dev/null 2>&1 || { cryoet_die "tomodrgn not on PATH"; return 1; } ;;
     teamtomo) _cryoet_source_env "${TEAMTOMO_ENV:-}" ;;
+    pytom)    _cryoet_source_env "${PYTOM_ENV:-}" || return 1
+              command -v pytom_match_template.py >/dev/null 2>&1 || { cryoet_die "pytom_match_template.py not on PATH"; return 1; } ;;
     *) cryoet_die "cryoet_activate: unknown stage '$1'" ;;
   esac
 }
