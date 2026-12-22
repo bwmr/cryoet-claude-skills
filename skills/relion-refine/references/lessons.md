@@ -11,23 +11,6 @@ detail is in `worked-example-empiar10499.md`.
   "20 A" duplicate audit into a ~30 A one.
 - **Premultiplication.** RELION wants premultiplied series (default; `_rlnCtfDataAreCtfPremultiplied 1`). tomoDRGN
   wants `--dont_premultiply` (flag 0) - that is the tomodrgn-run skill.
-- **`--ctf_intact_first_peak` on premultiplied 2D stacks squares the damping.** Special case of WarpTools 2D particle
-  series (premultiplied by default), and equally of RELION's own `relion_tomo_subtomo --stack2d` (premultiplied unless
-  `--no_ctf`). For 2D stacks RELION 5 sets the CTF to 1 below its first peak and then squares it for premultiplied
-  data, while the images carry the full CTF^2 (`ml_optimiser.cpp`; the developers' "TODO: ignore CTF until first peak
-  of premultiplied CTF?"). Maps made with the flag keep the low frequencies scaled by <CTF^2>; without premultiplying,
-  by <|CTF|> (the flag's normal design). 3D pseudo-subtomograms read the CTF from the stored volume: the flag has no
-  effect there - so a recipe that used it on pseudo-subtomograms (TomoGuide) does not carry over to 2D stacks.
-  Measured (582 70S, bin4, defocus ~5.8 um, first peak ~43 A; same particles backprojected with / without the flag,
-  amplitude ratio per shell vs the prediction from their own defoci):
-  | shell | premultiplied (Warp default) | mean CTF^2 | not premultiplied (`--dont_premultiply`) | mean abs(CTF) |
-  |---|---|---|---|---|
-  | 500-200 A | 0.012 | 0.011 | 0.111 | 0.104 |
-  | 200-100 A | 0.050 | 0.057 | 0.231 | 0.228 |
-  | 70-50 A | 0.51 | 0.58 | 0.84 | 0.75 |
-  Symptom: an edge-enhanced map (bright rims, grey interior), and any comparison with `--ctf` maps (supervised
-  classification references, masks from it, FSC against another map) skewed below ~50 A. Rule: with premultiplied 2D
-  stacks leave `--ctf_intact_first_peak` off (Relay: IgnoreCtfUntilFirstPeak = false).
 - **Empty optimisation set.** Some WarpTools 2.x builds write `_rlnTomoParticlesFile` empty and image paths relative
   to `metadata/`, while RELION resolves them against its cwd. Symptom: RELION cannot find particles or images. Always
   write your own optimisation set with absolute paths (`make_optset.py`); leave Warp's as-is.
@@ -116,14 +99,6 @@ detail is in `worked-example-empiar10499.md`.
   `postprocess.sbatch HALF1=.. HALF2=..`.
 - **Rescale a mask by pixel size before padding** it into a bigger box; padding alone shrinks it in Angstrom and
   gives a fake high resolution (with fscrand_hi far above 0.05).
-- **A local-only refinement keeps the frame of its PRIORS, not of the reference.** Refine3D with `--sigma_ang`
-  (local searches from the first iteration) on particles whose poses come from another frame (template matching,
-  another refinement) reconstructs in that frame: seen 8.8 deg / 4.4 A off the reference's frame, carried unchanged
-  through M. Symptom: the map looks right and its own FSC is fine, but the cross-FSC against an external guard in the
-  old frame is ~0 (0.08 at 20 A instead of ~0.8) and a fixed mask from the old frame sits off the density. Fix before
-  measuring: one rigid fit (rotation + shift) of the half-map average onto the old-frame map, applied to both halves
-  (the re-pick project's `frame_fit/fit_into_frame.py`); prevent it with a first global iteration (no `--sigma_ang`)
-  or by re-expressing the priors in the reference frame.
 - **Cross-half duplicates** (re-picks within ~20 A in opposite halves) correlate the half-maps directly; a few
   hundred pairs in tens of thousands can make a ~7 A map read ~5 A. fscrand_hi cannot see it; the FSC plateaus at
   0.10-0.14 toward Nyquist instead of decaying. Audit before every refinement; it cannot be undone after.

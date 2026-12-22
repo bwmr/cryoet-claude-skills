@@ -17,10 +17,8 @@
 2. **Fast alignment = Class3D K=1, local searches** (`ALIGN=1 K=1`): `--sigma_ang 3 --healpix_order 3`, offsets
    range 2 / step 1 export px (TM centred them), `--particle_diameter` ~90% of the box in A, on GPU MPI ranks = GPUs
    + 1 (exclusive-process GPUs: 3 ranks on 1 GPU die with "CUDA-capable device(s) is/are busy or unavailable"),
-   `--strict_highres_exp` = the binned Nyquist (2 x export pixel: no overfitting on noise), `--ini_high` 40-50 A.
-   TomoGuide adds `--ctf_intact_first_peak` in the first coarse round; on 3D pseudo-subtomograms it has no effect, on
-   premultiplied 2D stacks (WarpTools default) it damps the low frequencies by <CTF^2> (lessons "ctf_intact_first_peak"):
-   leave it off for Warp particle series. Cheaper than Refine3D (no half-set machinery); not gold-standard,
+   `--strict_highres_exp` = the binned Nyquist (2 x export pixel: no overfitting on noise), `--ctf_intact_first_peak`
+   in the first coarse round, `--ini_high` 40-50 A. Cheaper than Refine3D (no half-set machinery); not gold-standard,
    so its resolution is only a guide. Watch `_rlnCurrentResolution` per iteration and take the iteration where it
    stops improving (and the map looks better, not only the number).
 3. **Classification without alignment** (`ALIGN=0`, CPU): input = the chosen iteration's `run_itNNN_data.star` (poses)
@@ -36,30 +34,6 @@
    subset test below instead of reading the class maps.
 4. **Select** classes (Relay: `select_3d_classes`; direct: filter `run_itNNN_data.star` on `_rlnClassNumber`), keeping
    generously at bin4. Re-refine the subset with Refine3D (gold-standard), then judge on ONE mask.
-
-## Supervised classification (one reference per class)
-Seeding classes with known maps (e.g. 70S / 50S / junk) only works when every reference is made the SAME way: same
-reconstruction recipe, same CTF handling, similar particle count, same frame. Check the amplitudes in a few resolution
-bands (inside the mask) before queuing; they should agree within tens of percent below ~30 A. Failure seen here:
-70S ref = a K=1 alignment map made with `--ctf_intact_first_peak` (30-200x less amplitude below 30 A than `--ctf`
-backprojections; looks edge-enhanced, bright rims around a grey interior), 50S/junk refs = `--ctf` backprojections,
-classification also with `--ctf_intact_first_peak` -> class 1 took 100% from iteration 1, the other classes emptied
-and stayed dead (an empty class reconstructs to zero). `--firstiter_cc` does not rescue it (it removes scale, not
-spectral shape). Fix: all refs as backprojections with one recipe (for the main species, a random size-matched
-subset of good picks), `--ctf_intact_first_peak` off. Read the class sizes after iteration 1-2 and abort if one class
-takes everything.
-
-A class seeded with a species that is rare in the set (here 50S, after the picks on known 50S were removed) drifts
-into the main species within ~5-20 iterations (CC 0.99 with the 70S ref): read its map, not its label. Data point
-(19.6k 70S re-picks, bin4 box 96, refs 70S / 50S / junk all `--ctf` backprojections, local +/-10 deg, T 4, 20 it):
-premultiplied stacks with `--ctf_intact_first_peak` off -> junk class empty, everything in class 1 by iteration 10
-(removed nothing); the same picks exported `--dont_premultiply` (Relay Beam) with the flag ON -> junk class 14%:
-94% of a tomogram known to be junk, 3% of the previously refined picks, ~1/3 of the new picks. Only one pair of runs
-(two things changed), so treat it as a hint, not a rule.
-**Validate a junk class** before dropping it: backproject the new picks it took vs those it left (aligned poses,
-size-matched kept controls; "Are new picks real?" below). Here: left = CC 0.989 (floor 0.994), contrast above the
-controls; taken = CC 0.79 (floor 0.99), half the contrast -> ~half junk, so dropping it trades ~1,000 real particles
-for ~1,000-1,300 junk. Group-level validation alone had missed that junk share (it averaged over it).
 
 ## Masks for classification/refinement
 Create from a good class map low-passed a little coarser than its resolution (e.g. 25 A at ~20 A), binarise at a LOW

@@ -30,6 +30,36 @@ tomoguide.github.io; EMPIAR-11830 cytoribosomes) and our own ribosome pilot (52 
   membranes, ice, chloroplast/other ribosomes: tighter tomogram mask, then classification.
 - `--relion5-compat` writes RELION-5 centred Angstrom coordinates; for Warp `ts_export_particles` and Relay keep the
   default pixel coordinates and give the TM pixel to the importer.
+- How pytom extracts (0.14, `pytom_tm/extract.py`): scores outside the tomogram mask and within one particle radius
+  of the edges -> 0; then greedy: take the global maximum, blank a sphere of the particle radius, repeat until the
+  cut-off or `-n`. Automatic cut-off = `erfcinv(2 NFP / search space) * sqrt(2) * sigma` (sigma = std of the score
+  map from `_job.json`). The greedy order does not depend on the cut-off, so a stricter threshold = the existing
+  picks with `rlnLCCmax >= thr` (no re-run needed to test one). Without tophat, `rlnLCCmax` = the score-map voxel.
+- **`--tophat-filter`**: white top-hat of the score map (connectivity-1 cross), a Gaussian fit to the noise part of
+  the top-hat histogram, a second cut-off on the top-hat values; only voxels above it stay eligible, and the normal
+  cut-off then acts on their RAW scores (`rlnLCCmax` stays the raw score). It keeps sharp, 1-2 voxel peaks. Data
+  point (70S, bin4 5.66 A, lp11.3 own templates, broad peaks): top-hat cut-off ~0.05, and only 12-58% of the
+  re-found 70S peaks passed (4-28% of the validated new 70S, 0-20% of the 50S hits); pilot tomogram 25 picks vs 242
+  without. Do not use it for large particles with Nyquist-filtered templates; test it (pilot + `_tophat_filter.svg`)
+  for small targets with sharp peaks.
+- **Alternative threshold: CellArchLab `tm_find_thresh`**
+  (github.com/CellArchLab/cryoet-scripts, `tm/tm_find_thresh`). Python (numpy, mrcfile, matplotlib):
+  `tm_find_thresh --scoremap <stem>_scores.mrc --mask <tomogram mask> [--tol 0.01 --ini 1000 --mult 1.1 --minval 0
+  --save_thr_scoremap]`. It sorts all masked voxel scores above `--minval`, fits a line to the top `--ini`, grows
+  the fit by `--mult` until the mean absolute residual exceeds `--tol`, and returns the score there. It writes a plot
+  to the working directory and optionally a thresholded map. It gives a threshold, not peaks: apply it with
+  `pytom_extract_candidates.py -c <thr>`, or filter existing picks on `rlnLCCmax >= thr`.
+  Tested on the 70S bin4 re-pick (52 tomograms, 10 with validated new picks); no better than pytom's automatic
+  cut-off:
+  - The default `--tol 0.01` fits the background plateau of pytom maps (every voxel is a maximum over all rotations,
+    ~0.03-0.08): thr 0.03-0.13, below pytom's ~0.10-0.16 in all 52 tomograms. It also needs ~100 GB RAM per bin4
+    map (`np.polyfit` on ~5e8 voxels; 32 GB was OOM-killed).
+  - Lower tol raises the threshold, until a tomogram-specific tol where it falls to the noise floor (0.005 in some
+    tomograms, > 0.01 in others), so no single tol works for all. At tol <= 0.002 the first fit already fails and thr
+    = the 1,001st voxel.
+  - Where it is stricter than pytom, it drops validated new 70S about as fast as 50S hits (tol 0.004: 55% vs 32% kept,
+    and only 88% of the re-found 70S). It did not flag the tomograms with doubtful picks.
+  Treat it as a cross-check on a tomogram's score distribution, not a replacement for the automatic cut-off.
 
 ## Merging and names
 - pytom names each pick by the tomogram file stem (`<series>_<tag>`). Warp/Relay match `<series>.tomostar`;
