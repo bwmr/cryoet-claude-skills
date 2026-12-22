@@ -58,8 +58,9 @@ Each entry: the rule, the symptom if you get it wrong, and the check. Concrete n
 - **Tilt curation** beyond `--min_intensity` / `--min_fov`: drop tilts shifted by more than ~15% of the field of
   view, blacked out (grid bar, lamella edge, often the highest tilts) or blurred (failed motion correction). Large
   per-tilt shifts can also be real stage jumps: confirm with a second alignment method before discarding a tilt.
-- This workflow prefers MISS patch-tracking (Relay "MissAlignment") alignments; a per-tomogram AreTomo thickness
-  (`--alignz` measured per lamella) is the AreTomo-side alternative, not pursued here.
+- Alignment refinement beyond patch tracking (iterative refinement against the tilt images, e.g. Relay's
+  "MissAlignment" job on the relay backend) is optional; a per-tomogram AreTomo thickness (`--alignz` measured per
+  lamella) is the AreTomo-side alternative. Warp CTF must be (re)fitted after any such refinement.
 - Failed series (no .xf in tiltstack/) - exclude them before CTF. A series with a huge prealignment offset can crash
   ts_ctf; rerun the others with `--series`.
 - AreTomo3: occasional segfaults succeed on retry; intermediate stacks are tens of GB per run, so the templates pass
@@ -119,5 +120,6 @@ Each entry: the rule, the symptom if you get it wrong, and the check. Concrete n
 - A comment line inside a backslash-continued command silently truncates it.
 - `CUFFT_ALLOC_FAILED` = GPU out of memory (another job on the same GPU, or too many `--perdevice` workers).
 - Memory: the #SBATCH defaults (200-300 G) suit ~4k detectors and 10 A tomograms; lower with `submit_chain.sh --mem`
-  where nodes are smaller. Rough scale for ~90 series of 4k images on 4 GPUs: fs_ctf minutes, patch alignment
-  minutes, AreTomo3 hours, ts_ctf ~10 min, ts_reconstruct at 10 A with deconv ~15 min.
+  where nodes are smaller. Rough relative cost per step (tens of series of 4k images on a few GPUs): fs_ctf and patch alignment are cheap,
+  AreTomo3 is by far the slowest (hours), ts_ctf and ts_reconstruct at 10 A sit in between; measure on a few series
+  before sizing walltime.

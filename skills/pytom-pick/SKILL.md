@@ -13,10 +13,12 @@ geometry (same processing folder / Relay job). Read `references/notes.md` before
 ## 0. Backend
 - `direct` and `relay` alike: pytom always runs as a Slurm array (or a local loop) OUTSIDE Relay - Relay has no pytom
   job type (its "Template matching" job is Warp's own `ts_template_match`, a different program).
-- `relay`: the tomograms are a Relay "Reconstruct tomograms" job's `reconstruction/` folder; the XMLs are the folder of
+- `relay` (`EXECUTION_BACKEND=relay` only): the tomograms are a Relay "Reconstruct tomograms" job's `reconstruction/` folder; the XMLs are the folder of
   the tilt-series job that fed it (e.g. "Import Warp metadata", or M "Get tilt series" for refined geometry). Bring the
   merged STAR back with **Import particle positions** (in-process: light queue) and set its `PixelSize` to the TM
   tomogram pixel (the STAR's `rlnDetectorPixelSize`); then Extract particles from the SAME tilt-series job.
+- `direct`: tomograms and XMLs are the WarpTools processing folder (`<proc>/reconstruction`, `<proc>/*.xml`); hand the
+  merged STAR to relion-refine (`ts_export_particles` with `COORDS_ANGPIX` = the TM pixel).
 
 ## 1. Setup check
 ```
@@ -45,14 +47,18 @@ Record: `project_state.py add <PROJECT> particle_sets '{"name": "...", "star": "
 ## 3. Always ask
 1. **Which tomograms** (arm / Relay job, pixel tag) and confirm the XML folder of the same geometry. Pixel: bin8
    (~10-11 A) is the cheap default for large complexes (ribosomes); bin4 costs ~4-8x per tomogram (section 6).
-   bin8 finds the easy particles but misses harder ones: on refined geometry with Nyquist-filtered own templates,
-   bin8 re-found 95% of the bin4 picks that matched the existing set but only 58% of the bin4 picks that
-   subset backprojection had confirmed as new real particles (they scored just below the bin8 automatic cut-off).
-   For a re-pick that should ADD particles, test bin4 on a few tomograms first.
+   bin8 finds the easy particles but can miss harder ones (observed on ribosomes: nearly all picks that matched an
+   existing set were re-found, but clearly fewer of the genuinely new real particles, which scored just below the
+   bin8 automatic cut-off). For a re-pick that should ADD particles, test bin4 on a few tomograms first. Smaller
+   complexes (e.g. < ~500 kDa) or thin filaments need a finer pixel (bin4 or finer); test, do not assume bin8.
 2. **Template source**: own map (best) > SPA/EMDB map > `molmap` from a model (worst). Own map = half-maps of the best
    refinement, low-passed to the TM Nyquist (2 x pixel) or coarser.
-3. **Particle diameter** per species (A) and **how many GPUs in parallel** (array `%N`).
-4. **Tomogram masks** available? (restrict to the lamella / compartment; cuts false positives on membranes and ice).
+3. **Target class**: the numbers below (10 deg search, bin8/bin4, 400 A high-pass, spherical mask) are for large
+   compact high-contrast complexes such as ribosomes. Symmetric particles (capsids, rings): fewer rotations needed,
+   symmetry-related duplicates at extraction. Elongated/filamentous: larger box and finer angular search, non-spherical
+   mask. Membrane proteins: tomogram masks matter most. Small complexes: finer pixel, finer angular step.
+4. **Particle diameter** per species (A) and **how many GPUs in parallel** (array `%N`).
+5. **Tomogram masks** available? (restrict to the lamella / compartment; cuts false positives on membranes and ice).
 
 ## 4. Procedure
 1. **Template + mask** on the TM grid: `"$CRYOET_PYTHON" scripts/make_template.py --map h1.mrc --map2 h2.mrc
@@ -71,17 +77,18 @@ Record: `project_state.py add <PROJECT> particle_sets '{"name": "...", "star": "
    ANGPIX=<tag> XML_DIR=<proc> TEMPLATE=<tpl> MASK=<mask> DIAMETER=<A> RESULTSDIR=<dir> [TMASK_DIR=<dir>] \
      cryoet_submit gpu 1 00:30:00 "${CLAUDE_SKILL_DIR}/scripts/pytom_array.sbatch"
    ```
-   One array per species (70S and 50S = two arrays, two RESULTSDIRs). `--dry-run` style: show the command first.
+   One array per species (e.g. full particle and subunit = two arrays, two RESULTSDIRs). `--dry-run` style: show the command first.
 4. **Merge**: `"$CRYOET_PYTHON" scripts/merge_picks.py --in '<RESULTSDIR>/*_particles.star' --angpix-tag <tag>
    --out picks_<sp>.star [--compare <current set> --angpix-other <its coordinate pixel>]`. Subunit species:
-   `--exclude-near picks_<full>.star --radius <~half the full particle radius, e.g. 50 A for 50S vs 70S>`. Report picks
+   `--exclude-near picks_<full>.star --radius <~half the full particle radius, e.g. 50 A for a ribosomal subunit vs the full ribosome>`. Report picks
    per tomogram and the totals. For a RELION/Relay refinement STAR always pass `--angpix-other` = its optics
    `rlnImagePixelSize`: the per-particle `rlnDetectorPixelSize` there is the stale picking pixel (symptom: "kept 0").
-   A subunit template also hits the full particles (here 315 of 451 50S picks lay on current 70S): compare subunit
-   picks only after `--exclude-near` the full-particle picks.
-   The reverse happens too: at bin4 with Nyquist-filtered templates the 70S template picked ~30% of the current 50S
-   (330 of 1,109 in 4 tomograms, vs 52 for the old bin8 picks) - count new full-particle picks that sit on current
-   subunit particles separately; only classification separates them.
+   A subunit template also hits full particles (ribosome 50S template: most of its picks lay on full 70S): pick both,
+   and drop subunit picks within ~half the full-particle radius of a full-particle pick; compare subunit picks only
+   after `--exclude-near` the full-particle picks.
+   The reverse happens too (a full-particle template picks a sizeable fraction of existing subunit particles, more so
+   at finer pixel with Nyquist-filtered templates): count new full-particle picks that sit on current subunit
+   particles separately; only classification separates them.
 5. **Validate before replacing anything**: export/extract a coarse set (relion-refine), reconstruct from the TM angles
    (no alignment) or refine 1 class with local searches, then classify without alignment to drop junk
    (relion-refine `references/classification.md`). Only then compare with the current set by tomogram + coordinates
@@ -89,12 +96,12 @@ Record: `project_state.py add <PROJECT> particle_sets '{"name": "...", "star": "
 
 ## 5. Re-pick after refinement
 Refined geometry (M, or a better alignment arm) gives better tomograms, and a refined map is the best template.
-- Tomograms from the refined geometry: Relay - M **Get tilt series** from the best M refinement -> **Reconstruct
-  tomograms** (non-inverted, at the TM pixel); direct - `ts_reconstruct` on a COPY of the M-refined processing folder
-  (never the M population's live folder), or teamtomo-preprocess XML -> tomograms. Relay traps: Get tilt series runs
+- Tomograms from the refined geometry: Relay (`EXECUTION_BACKEND=relay`) - M **Get tilt series** from the best M refinement -> **Reconstruct
+  tomograms** (non-inverted, at the TM pixel); direct (CLI) - `ts_reconstruct` on a COPY of the M-refined processing folder
+  (never the M population's live folder), or teamtomo-preprocess XML -> tomograms. Relay-only traps: Get tilt series runs
   on the LOCAL queue only (on a cluster queue it "Finishes" with no output and the reconstruction "succeeds" on 0
   files), and its `DataSourceId` is the data source INDEX in the population (0), not a job id. For a subset, put a
-  Tomogram selection before it. Check the tomogram count after every Relay reconstruction.
+  Tomogram selection before it. Check the tomogram count after every reconstruction (direct: `ls reconstruction/*.mrc | wc -l`).
 - `XML_DIR` = the REFINED XMLs (the Get tilt series / copied folder), so per-tilt defocus and the geometry match the
   tomograms. Template = the refined half-maps low-passed to the TM Nyquist (hand is already right).
 - Tomogram masks from the old geometry still fit when the refinement only moved tilt-level geometry by a few pixels
@@ -103,22 +110,23 @@ Refined geometry (M, or a better alignment arm) gives better tomograms, and a re
   with ONE reference, compared with the existing set (same particle count control if possible).
 - Fastest decisive check: after K=1 local alignment, backproject the new picks by category (on nothing / on another
   species) next to size-matched subsets of the re-found picks (relion-refine `references/classification.md`, "Are
-  new picks real?"); the no-align class sweep may not separate anything. Data point (10 tomograms, M J151 geometry,
-  bin4, own lp11.3 templates): 70S re-found 95% of the current set, and the 582 picks on nothing were real 70S
-  (+13%); the 562 on current 50S were 50S - drop full-particle picks within ~50 A of a current subunit pick.
+  new picks real?"); the no-align class sweep may not separate anything. Typical outcome (ribosomes, bin4, refined
+  geometry): most of the current set is re-found, picks on nothing can be real particles (a gain of order 10%), and
+  full-particle picks sitting on a current subunit particle are that subunit - drop them within ~half the full-particle
+  radius of a subunit pick.
 
-## 6. Costs (pytom-match-pick 0.14, 10 deg, random-phase correction on)
-- bin8 (11.3 A, ~500 px Z): ~10 min per tomogram per species on one GPU, 16 GB RAM.
-- bin4 (5.7 A): ~40 min on an H100 with `SPLIT="2 2 1"`, ~40 GB RSS: request `--mem=64G`. The GPU class matters
-  ~5x: the same task on an RTX 3090 took 2.3 h (50S) / 3.8 h (70S) of matching, and the 70S task hit a 4 h limit in
-  extraction. Constrain to fast GPUs (e.g. 48/80 GB classes) or allow ~5 h. A timed-out task with `*_job.json` written
-  only needs extraction: resubmit it (matching is skipped), 1 h.
-- Extraction (`pytom_extract_candidates.py`) runs ~2 s per candidate on a GPU node: `-n 2000` with a low cut-off can
-  take ~1 h; it stops at the automatic cut-off (~450 candidates per bin4 tomogram here, ~15 min).
-- Other thresholds: `--tophat-filter`, and CellArchLab's `tm_find_thresh` (a line fit to the sorted voxel scores)
-  as an alternative cut-off. Neither beat the automatic cut-off for 70S at bin4: tophat lost most real particles,
-  and `tm_find_thresh` depended on tol per tomogram and needed ~100 GB at defaults. How to run them and the numbers
-  are in `references/notes.md`, Extraction.
+## 6. Costs (pytom-match-pick 0.14, 10 deg, random-phase correction on; observed on ribosomes, ~500 px Z)
+- bin8 (~11 A): ~10 min per tomogram per species on one GPU, ~16 GB RAM. bin4 (~5.7 A): ~40 min on a recent
+  datacentre GPU with `SPLIT="2 2 1"`, ~40 GB RSS: request `--mem=64G`.
+- GPU class changes runtime several-fold (a consumer-class GPU took ~4-6x longer, and one task hit a 4 h limit in
+  extraction): request memory and time for the slowest GPU you may land on, constrain to fast/large-memory GPUs or
+  allow several hours, and time a pilot tomogram first. A timed-out task with `*_job.json` written only needs
+  extraction: resubmit it (matching is skipped).
+- Extraction (`pytom_extract_candidates.py`) costs seconds per candidate on a GPU node: `-n 2000` with a low cut-off
+  can take ~1 h; it stops at the automatic cut-off (hundreds of candidates per bin4 tomogram, ~15 min).
+- Other cut-offs: `--tophat-filter`, and CellArchLab's `tm_find_thresh` (a line fit to the sorted voxel scores). Compare
+  any alternative cut-off against the automatic one in a pilot (picks kept, validated particles lost) before
+  switching; on ribosomes at bin4 neither beat it (details in `references/notes.md`, Extraction).
 - 7 deg instead of 10 deg ~3x; random-phase correction ~2x; a spherical mask or symmetry is cheaper.
 
 ## 7. Rules
@@ -130,5 +138,6 @@ Refined geometry (M, or a better alignment arm) gives better tomograms, and a re
 - Never write results into the tomogram folder or a Relay job directory.
 
 ## References
-- `references/notes.md` - parameter choices with their reasons, extraction cut-offs, the pilot data point, pitfalls.
+- `references/notes.md` - parameter choices with their reasons, extraction cut-offs, pitfalls. Dataset-specific
+  worked examples may exist as `references/worked-example-*.md`.
 - Script headers (`bash scripts/pytom_array.sbatch --help`, `scripts/*.py --help`) document every variable.

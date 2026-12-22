@@ -14,7 +14,7 @@ tomography (particle series, `--ios`) only.
 |---|---|---|---|---|
 | positions | Import particle positions | copies a STAR | light | `PixelSize` = the coordinate unit of the file (the direct skill's `--coords_angpix`); out `Particles` (no optimisation set) |
 | export | Extract particles (Tilt-series.Extraction) | `ts_export_particles` | heavy (GPU) | `OutputType=Tiltseries`, `StackFormat=Relion` (premultiplied; `Beam` = unpremultiplied for tomoDRGN); in `TiltSeries` (exactly ONE upstream job) + `Positions` (one job: Import positions, or a Refine 3D `Particles` output, step 10); out `Particles` with `particles.star`, `particles_tomograms.star`, `particles_optimisation_set.star`. Particles whose tomogram is not in that tilt-series set are dropped without a warning |
-| duplicates | Deduplicate particles (Relay) | in-process, 3D after re-centring on refined shifts, per tomogram | light | `Distance` 20 A, `Removal` Worse\|Both, `Score` Auto (first of bmSignalScale, rlnLogLikeliContribution, rlnMaxValueProbDistribution, ...), `CoordinatePixelSize` empty (taken from the set); several `Particles` inputs merge; report in `deduplication.json`. NOT the older "Deduplicate particles" (RELION/Beam wrapper, heavy): it mishandles Warp pixel coordinates |
+| duplicates | Deduplicate particles (Relay) | in-process, 3D after re-centring on refined shifts, per tomogram | light | `Distance` 20 A, `Removal` Worse\|Both, `Score` Auto (first of bmSignalScale, rlnLogLikeliContribution, rlnMaxValueProbDistribution, ...), `CoordinatePixelSize` empty (taken from the set); several `Particles` inputs merge; report in `deduplication.json`. NOT the separate "Deduplicate particles" (RELION/Beam wrapper, heavy): it mishandles Warp pixel coordinates |
 | reference | Initial reference | `relion_refine --grad --denovo_3dref` | heavy (GPU) | de novo from particles, not from a map; `NClasses` K, `NIterations` 100, `TauFudge` 4 |
 | reference (given) | Import map | copies one map | light | one map only (average); marked not-absolute-scale |
 | mask | Create mask / Import mask | `relion_mask_create` / copy | heavy (CPU) / light | `BinarizationThreshold`, `ExtendMaskBy`, `SoftEdgeWidth` |
@@ -23,7 +23,7 @@ tomography (particle series, `--ios`) only.
 | selection | Particle selection, 3D class selection | none | light | **3D class selection: use the MCP tool `select_3d_classes`** (projectId, spaceId, jobId of a finished Class3D / Initial reference / Beam classification, `classes` "2", "1,3" or "2-4", optional `iteration`); it creates and runs the selection job; connect its `Particles` output downstream, get its maps with `list_job_results` / `get_job_result_link`. If the tool is missing, the MCP connection predates it: ask the user to `/mcp reconnect` (Relay tools appear only after a reconnect). Particle selection (score/filter cuts) is still UI-only; unattended fallback for it: write the subset STAR and bring it back with **Import particle positions** (in-process, light queue; keeps coordinates and angles), then Extract again. NOT "Import particles": that is a cluster job running `beam import`, which needs the Beam CLI on the queue's PATH (`beam: command not found`, exit 127, where it is not installed) |
 
 Which type may use which queue is in the warptools reference (section 0 and 2): every row marked heavy is a cluster job
-and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`).
+and FAILS on the local queue (Relay refuses the mismatch at `queue_job`).
 
 ## 2. What differs from running relion_refine_mpi yourself
 
@@ -36,11 +36,10 @@ and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`)
   `Particles` and `Reference` half-maps). When downstream jobs need those, ask the user to finalize it (name the job id)
   instead of exporting `run_itNNN_*` files and bringing them back with Import map / Import particle positions.
 - **Merging particle sets.** Use "Deduplicate particles (Relay)" (several Particles inputs; Removal `Worse`, Score
-  `Auto|None|Column`, None = the first-listed input wins a duplicate). Relay refuses to merge sets from different Extract
-  jobs in builds without the ParticleStarMerger fix (Relay commit e9f2e99): two Warp exports of the same tomograms
-  differ only in the job-local `dummy_tiltseries.mrc` path, and older builds reject that as "different definitions or
-  tilt-series data". Extracted and positions-only sets never merge, and Extract takes a single Positions input. If the deployed build
-  lacks the fix, ask the user to redeploy rather than working around it with a hand-made combined-positions import
+  `Auto|None|Column`, None = the first-listed input wins a duplicate). Some Relay builds refuse to merge sets from different Extract
+  jobs: two Warp exports of the same tomograms differ only in the job-local `dummy_tiltseries.mrc` path, and affected
+  builds reject that as "different definitions or tilt-series data". Extracted and positions-only sets never merge, and Extract takes a single Positions input. If the deployed build
+  rejects it, ask the user to update the Relay deployment rather than working around it with a hand-made combined-positions import
   (users prefer the Relay-native graph).
 - **Failed or wrong jobs: clear and re-run** (`clear_job`, fix the parameters, `queue_job`) rather than cloning, and
   delete jobs left obsolete with bad outputs, so the tree stays readable. A Finished job's input edges can be swapped
@@ -83,10 +82,10 @@ and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`)
   An Aborted job can be reconfigured before the clear; clear right after abort may be refused until staging stops.
 - **Resources:** `NProcesses` (MPI ranks; odd, >= 3: GPUs + 1), `NThreads` (per rank), `MemoryPerWorker` GB with total
   `(NProcesses - 1) * MemoryPerWorker`. Relay requests `NProcesses * NThreads` CPU cores, and that must not exceed the
-  queue's core count (the `CPU cores: N` line in the header of any rendered `submit.sh` of that queue): seen on a
-  16-core Managed queue, `NProcesses` 3 x `NThreads` 6 = 18 was rejected at staging (`Failed`, see step 8); 3 x 5 ran. Leave `UseWorkerPool` off (it replaces MPI with `relion_refine_pool` on an external
+  queue's core count (the `CPU cores: N` line in the header of any rendered `submit.sh` of that queue): e.g. on a
+  16-core Managed queue, `NProcesses` 3 x `NThreads` 6 = 18 is rejected at staging (`Failed`, see step 8); 3 x 5 runs. Leave `UseWorkerPool` off (it replaces MPI with `relion_refine_pool` on an external
   scheduler; the user asks for that explicitly).
-- **Offset units are export PIXELS** (current Relay labels them px; older builds said Angstrom. Verified: `OffsetRange` 5, `OffsetSampling` 1 ->
+- **Offset units are export PIXELS** (check the field label: some builds label it Angstrom, but the value is px. Verified: `OffsetRange` 5, `OffsetSampling` 1 ->
   `--offset_range 5 --offset_step 2`, and RELION's `run_sampling.star` stored `_rlnOffsetRangeOriginal` = 5 x and
   `_rlnOffsetStepOriginal` = 2 x the export pixel size in A). Same values as the direct skill; they scale with the pixel size.
 - **Never in `AdditionalArguments`:** `--maxsig`, `--always_cc` (SKILL.md "Never"), `--delete_intermediate`, `--preread_images` together with a scratch path,
@@ -102,8 +101,8 @@ and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`)
    ever refined those XMLs, import them with Cs reset first (m-refine). Check on disk in the job directory: particles and
    tilt-series counts against the expected numbers (a few fewer is normal when edge particles lack tilts), no negative
    coordinates, optics `_rlnImagePixelSize`/`_rlnImageSize` equal what you asked, premultiplied as intended. OPEN: the
-   direct skill replaces WarpTools 2.0.0's optimisation set (empty `_rlnTomoParticlesFile`, relative image paths) with its own;
-   the example projects refined from Relay's, so it normally works, but check `particles_optimisation_set.star` names an
+   direct skill replaces the optimisation set of some WarpTools 2.x builds (empty `_rlnTomoParticlesFile`, relative image paths) with
+   a self-contained one; refining from Relay's usually works, but check `particles_optimisation_set.star` names an
    existing particles file before queueing a refine.
 3. **Duplicates, before EVERY refinement** (cross-half pairs invalidate the FSC and cannot be fixed afterwards). Run
    Deduplicate particles (Relay) on the light queue (one job may take every Extract output that will be refined
@@ -150,7 +149,7 @@ and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`)
    **A job Relay rejects before launch leaves no trace where a watcher usually looks**: status `Failed`, no `std.out` /
    `std.err`, `get_job_stderr` and `get_job_log` return `exists: false`; the only reason is in `<job dir>/.relay/error.txt`
    (e.g. `The request ResourceVector { Cores = 18, ... } exceeds queue capacity ResourceVector { Cores = 16, ... }`). A
-   watcher that waits for `SUCCESS` or for errors in `std.err` then sleeps forever (seen: GPUs idle for 3 h). Read
+   watcher that waits for `SUCCESS` or for errors in `std.err` then sleeps forever (GPUs can sit idle for hours). Read
    `get_job` once a minute or so after queueing (`Running` = admitted), and in a shell watcher treat a non-empty
    `.relay/error.txt` WITHOUT a `std.out` as failed. Not with one: while the job runs, `error.txt` mirrors `std.err`
    (RELION's harmless `unknown label: rlnLCCmax` and `relion-4 definition of projection matrices` warnings). To re-run,
@@ -186,7 +185,7 @@ and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`)
      one refine without it (global search): if the poses still move < ~1 deg median and the curve is the same, the poses
      were already right and the limit is the data (geometry, CTF, particle count: M), not the prior. Without the prior, set
      `LocalSearchesFrom` 4 (RELION's default): with 5, the 1.875 deg step is still a GLOBAL search, several hours per
-     iteration for a few thousand particles at box 128 on two mid-range GPUs (seen: 5-7 h per iteration).
+     iteration for a few thousand particles at a modest box.
    - Clone the Refine 3D, rewire `Particles` (both new extracts), `Reference`, `Mask`; set `InitialLowPass` to at least
      `HalfmapJoinResolution` (40): the map came from BOTH halves of these particles, so a finer start shares that band
      between the halves; everything else unchanged (offsets are pixels, so they scale). Clone Post-processing, wire it to
@@ -198,8 +197,7 @@ and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`)
      shell up to the old Nyquist, and the new one must keep some correlation beyond it (zero beyond it = the images were
      upsampled, i.e. the source averages were binned); poses that moved < ~1 deg median mean the refine only reproduced
      the previous one (expected with `--sigma_ang` and refined priors). When the FSC tail is flat around 0.1-0.15, the
-     refine's "Final resolution" and the post-process 0.143 crossing can differ by ~1 A on the same mask (seen 10.5 vs
-     11.3 A): report the post-process number and say the tail is flat.
+     refine's "Final resolution" and the post-process 0.143 crossing can differ by up to ~1 A on the same mask: report the post-process number and say the tail is flat.
 
 **Report** as in SKILL.md: particles in, particles in `run_data.star`, iterations, masked resolution, fscrand_hi, mask
 (file + volume), duplicates removed, with raw counts.

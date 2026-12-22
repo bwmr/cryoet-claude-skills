@@ -41,11 +41,11 @@ Note: Ask Claude **"what can I run here?"** to show which tools are supported. (
 just say **"resume the project in /path/to/dir"**. The project record (`cryoet_project.json`) carries every decision, path and job id,
 so nothing is lost, and short sessions cost far less than one long one!
 
-**What to expect** (end-to-end test, EMPIAR-10499, 6 tilt series, 2,813 ribosomes, raw movies to a 7.3 A M map):
+**What to expect** (one example run on public data, for scale only: EMPIAR-10499, 6 tilt series, 2,813 ribosomes, raw movies to a 7.3 A M map; yours will differ with dataset and cluster):
 
 | | |
 |---|---|
-| GPU | about 15 A100-hours |
+| GPU | about 15 GPU-hours (A100-class) |
 | Disk | about 40 GB (raw movies symlinked) |
 | Claude usage (API-equivalent) | about $2-6 per turn in fresh per-stage sessions, up to $20/turn late in one long session; $123 for the whole test, which was run mostly as one long session |
 | Your time | about 25 short replies: setup, intake, one approval per stage, and the decision gates (alignment, defocus hand, particle check, map hand, tomoDRGN classes, M rounds) |

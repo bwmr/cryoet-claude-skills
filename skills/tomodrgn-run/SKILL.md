@@ -65,7 +65,8 @@ Also tell the user: export A/px and box, polarity verdict (UNINVERT), ZDIM/EPOCH
 ## Always ask (never default silently)
 
 1. **Export pixel size and box.** tomoDRGN works at coarser sampling than refinement: box roughly 64-128 px, Nyquist
-   around 2x the smallest feature you care about (for ribosome-sized particles, ~4-8 A/px is typical).
+   around 2x the smallest feature you care about (ribosome-sized particles, ~300 A across: ~4-8 A/px is typical;
+   re-derive for smaller/larger targets such as membrane proteins, filaments or capsids).
 2. **Model size, every run**: `ZDIM`, `EPOCHS`, `BATCH`. Starting points: zdim 8 for junk/pose cleaning; larger
    (32-128) only for rich conformational heterogeneity, which needs more epochs. `--lr` is defined for batch 1 and
    tomoDRGN scales it by sqrt(batch), so large batches mean fewer updates per epoch and need more epochs.
@@ -145,4 +146,4 @@ a job the user started.
 
 ## References
 - `references/pitfalls.md` - error messages, sizing, epoch choice, joining details.
-- `references/worked-example-empiar10499.md` - a public worked example (EMPIAR-10499 ribosomes).
+- `references/worked-example-empiar10499.md` - a worked example on a public dataset.

@@ -12,8 +12,8 @@ refinement box (box-128 check), and optionally save + measure this round's half-
   re-check the formula after a Warp upgrade). Exactly 128 px -> every series logs "Final score: 0", nothing is refined,
   and the round still reports success (126/130 work). Workaround: nudge the species' GlobalResolution so the box lands
   on 126 or 130 - edit the .species only with the user's OK.
-* Particles per tilt series is a HEURISTIC predictor of whether M refinement helps (seen on two datasets: gains at
-  several hundred/TS, losses well below ~150/TS). Below --min-per-ts the script recommends iter 0 / geometry only.
+* Particles per tilt series is a HEURISTIC predictor of whether M refinement helps (observed on ribosome-like sets: gains
+  at several hundred/TS, losses well below ~150/TS; other targets may differ). Below --min-per-ts the script recommends iter 0 / geometry only.
 * --save-round copies the active half-maps, fsc.star, .species and particles.star to <pop dir>/rounds/<LABEL>_<species>/
   (M writes one species version per INVOCATION; half-maps are a few hundred MB each - keep rounds on project storage,
   not scratch).
@@ -80,8 +80,8 @@ def main(argv=None):
     if len({round(float(v), 4) for v in apix_by.values() if v}) > 1:
         print("ERROR species pixel sizes differ: %s. MCore has reconstructed a species at ANOTHER species' pixel size"
               " in such a population (map scaled by the pixel ratio, near-zero cross-FSC to its RELION map although"
-              " check_transfer passes). Re-create the species with one common pixel size (--angpix_resample /"
-              " Relay AngPixResample), usually the finest." % ", ".join("%s %s A" % kv for kv in sorted(apix_by.items())),
+              " check_transfer passes). Re-create the species with one common pixel size (--angpix_resample or"
+              " your launcher's resample-pixel option), usually the finest." % ", ".join("%s %s A" % kv for kv in sorted(apix_by.items())),
               file=sys.stderr)
         return 2
     if a.species:

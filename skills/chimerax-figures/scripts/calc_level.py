@@ -9,7 +9,7 @@ Rules
                     to use --mw / --volume instead.
   --match-volume    the first map's CNN level (or --ref-level) defines an enclosed volume; every map gets the level
                     enclosing that same volume on its own grid. Use for side-by-side comparisons.
-  --mw KDA          level enclosing KDA * 1000 * 1.21 A^3 (protein/RNA density ~0.83 Da/A^3). 70S ribosome ~2500 kDa.
+  --mw KDA          level enclosing KDA * 1000 * 1.21 A^3 (protein/RNA density ~0.83 Da/A^3). for scale: a 70S ribosome is ~2500 kDa (substitute your own target's mass).
   --volume A3       level enclosing A3 cubic angstroms.
   --ligand-median MODEL --ligand RES   0.8 x median map value at the ligand's heavy atoms (close-up mesh, needs gemmi).
 

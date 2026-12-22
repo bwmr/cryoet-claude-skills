@@ -11,8 +11,8 @@ be verified it is marked OPEN. Never improvise around an OPEN item: ask, or use 
 1. `list_projects` and `list_queues` must both succeed (a registered server is not necessarily reachable). If they
    fail, stop and send the user to the director's "Install the Relay MCP server".
 2. Queues come from the config. `RELAY_QUEUE_ID` = every cluster-type job; `RELAY_QUEUE_LIGHT_ID` (empty = local, -1) =
-   in-process jobs. Current Relay refuses a mismatch at `queue_job` (older builds accepted it and the job failed at start,
-   after which it could only be cloned). Table in section 2.
+   in-process jobs. Relay refuses a mismatch at `queue_job` (if a build accepts it instead, the job fails at start and can then only be
+   cloned). Table in section 2.
 3. Never touch jobs you did not create in this run: a space may hold other people's or earlier running jobs. Check
    `list_jobs` for `Running`/`Waiting` before anything that could affect them, and never delete, clear or re-queue a job
    you did not create.
@@ -99,8 +99,8 @@ as Slurm. `list_queues` shows only `local` or `cluster`, so the skill just uses 
 scheduler. Keep `UseWorkerPool` off: a Managed queue cannot serve a pool, and a Slurm worker fleet is something the user
 asks for explicitly. Keep every request within the queue's capacity (the `CPU cores / Memory (GB) / GPUs` header line of
 a rendered `submit.sh`): on a Managed queue a request above it does NOT wait, the job is `Failed` at staging with no
-`std.out`/`std.err` and the reason only in `<job dir>/.relay/error.txt` (`... exceeds queue capacity ...`; seen for
-cores, a RELION refine asking 18 of 16). Requests within capacity wait their turn (FIFO) as usual.
+`std.out`/`std.err` and the reason only in `<job dir>/.relay/error.txt` (`... exceeds queue capacity ...`; this applies
+to cores, memory and GPUs alike). Requests within capacity wait their turn (FIFO) as usual.
 
 ## 4. Parameters: direct question -> Relay field
 
@@ -131,7 +131,7 @@ built into the CTF estimation job: with `AutoHand` = N (series used, 1-100) the 
 estimates the CTF with the correct hand in the same run; with `AutoHand` empty or 0 no check runs. So:
 1. Set `AutoHand` to min(10, series count) on the CTF job and tell the user it decides and applies the hand in one run.
 2. After the run read `get_job_stdout` for the "Average correlation: X" line and the flip message; show the number and
-   the verdict (positive = no flip, negative = flip), and record it in `decisions` with the job id. Seen on a real run:
+   the verdict (positive = no flip, negative = flip), and record it in `decisions` with the job id. Typical output:
    `Checking defocus handedness for all tilt series... Average correlation: -0.978`, `...needs to be flipped...`,
    `Flipping the defocus handedness...`, then `Now running CTF estimation ... with correct defocus handedness`. The job runs
    `ts_ctf` TWICE (a first pass on the N series to decide, then the real fit), so budget about twice the CTF time; the
@@ -160,9 +160,9 @@ by job id and port, not by directory: keep the ids.
 ## 8. Failures seen on real runs (symptom -> cause -> what to do)
 
 - **Etomo `Finished: 0 processed, N failed`, stderr `tiltalign ... exited with status 134`**, and in the series' `align.log`
-  `free(): invalid next size (normal)`: IMOD 5.1.9's `tiltalign` corrupted its heap. Patch tracking itself (`xcorr_pt`)
-  had worked. It happened with `PatchSizeAngstroms` 500 at `AngPix` 11.328 and went away with 800 at 10 (the direct skill's
-  default); try a larger patch / different pixel size before blaming the data, then AreTomo.
+  `free(): invalid next size (normal)`: an IMOD `tiltalign` build corrupted its heap. Patch tracking itself (`xcorr_pt`)
+  had worked. It can depend on the patch size / pixel size combination (a small `PatchSizeAngstroms` at a coarse `AngPix`);
+  try a larger patch / different pixel size before blaming the data, then AreTomo.
 - **AreTomo job fails at once, stderr `WarpTools: command not found`**: the queue's `aretomo2` module block replaced PATH
   (`export PATH=/path/to/AreTomo2` without `:$PATH`). The fix is in Relay's queue configuration, not here. Read the rendered
   `<job dir>/submit.sh` to see what the queue actually generated; it is the quickest diagnosis of any "command not found".
@@ -175,16 +175,16 @@ by job id and port, not by directory: keep the ids.
   name. If the coordinates carry a suffix the raw MDOC lacks (e.g. `_st`), copy the MDOC into your test directory under the
   name the coordinates use and keep the frames as symlinks; ts_import finds the frames from the MDOC's `SubFramePath`.
   Verify the frame lists are identical before trusting the mapping.
-- **No dots in the space root's folder name.** With the space at `.../E_coli/SW-5-20-1_1.5xMIC`, Extract particles
-  (`ts_export_particles`) wrote every path in `particles.star`, `particles_tomograms.star` and the optimisation set with a
-  spurious `SW-5-20-1_1.5xMIC/` prefix (relative to the PARENT of the space root), and the next RELION job died with
-  `MetaDataTable::read: File SW-5-20-1_1.5xMIC/<id>/particles.star does not exist`. Renaming the folder to
-  `SW-5-20-1_1-5xMIC` and re-running (clone) gave correct `<id>/particles.star` paths. Check a fresh Extract output's
+- **No dots in the space root's folder name.** With a space root whose folder name contains a dot (e.g. `sampleA_1.5x`), Extract particles
+  (`ts_export_particles`) can write every path in `particles.star`, `particles_tomograms.star` and the optimisation set with a
+  spurious `<folder name>/` prefix (relative to the PARENT of the space root), and the next RELION job dies with
+  `MetaDataTable::read: File <folder name>/<id>/particles.star does not exist`. Renaming the folder (dot -> dash) and
+  re-running (clone) gives correct `<id>/particles.star` paths. Check a fresh Extract output's
   `particles_optimisation_set.star`: its paths must start with the job id. Ask the user before naming or renaming a space root.
 - **MissAlignment output has no CTF; template matching on it fails.** Tomograms and XMLs from an aligner ->
   MissAlignment -> Reconstruct chain without a CTF job came out with placeholder CTF in every XML (`<Param
   Name="Defocus" Value="1">`, a 1x1x1 `<GridCTF>` with `Value="0"`), and pytom template matching with `--warp-xml-file`
-  on them failed (real run, two acquisition days). Seen with an Etomo and with an Import alignments job upstream; in
+  on them failed (seen with an Etomo and with an Import alignments job upstream; in
   both, the XMLs going INTO MissAlignment had no CTF either, so whether MissAlignment would also drop an existing CTF
   fit is not settled - treat its output as CTF-free either way. Fix: connect a CTF estimation job to the MissAlignment
   output and reconstruct from the CTF job (re-run the Reconstruct job; tomograms reconstructed without CTF are not
@@ -192,7 +192,7 @@ by job id and port, not by directory: keep the ids.
   MissAlignment job's. Check before any downstream step: `grep -c 'Node' <xml>` inside `<GridCTF>` should equal the
   tilt count, with defocus values in um (e.g. 2-4), not one node of 0. MissAlignment XMLs imported from a manual run
   in which `ts_ctf` ran afterwards (Pattern B) are fine: check the same way.
-- **Import Warp metadata "46 metadata files match no tilt series"**: harmless when the folder holds more series than your
+- **Import Warp metadata "N metadata files match no tilt series"**: harmless when the folder holds more series than your
   subset; the line that matters is `Replaced metadata for N of N tilt series`, near the TOP of the log.
 - **QC works on Relay job directories**: `qc_summary.py <space root>/<job id> --cs <Cs>` on the CTF or Reconstruct job
   (CTF resolution, defocus, hand `inv`, tomogram present) and `--compare <other aligner job dir>` to show two alignment arms

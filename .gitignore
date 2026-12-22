@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 .DS_Store
 evals/results/
+
+# private worked examples (own datasets; never tracked)
+skills/*/references/worked-example-ecoli70S.md

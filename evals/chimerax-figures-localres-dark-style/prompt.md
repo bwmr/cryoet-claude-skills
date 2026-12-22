@@ -5,4 +5,4 @@ timeout_seconds: 900
 tags: [chimerax-figures]
 ---
 
-Colour my RELION map by local resolution for a talk - black background please, no silhouettes. I ran relion_postprocess --locres in /data/me/proj/PostProcess/job040/ (postprocess.mrc, relion_locres.mrc, mask is /data/me/proj/MaskCreate/job012/mask.mrc, 1.34 A/px, 3.4 A global). Make a bundle I can open in ChimeraX on my laptop.
+Colour my RELION map by local resolution for a talk - black background please, no silhouettes. I ran relion_postprocess --locres in /data/bwmr/proj/PostProcess/job040/ (postprocess.mrc, relion_locres.mrc, mask is /data/bwmr/proj/MaskCreate/job012/mask.mrc, 1.34 A/px, 3.4 A global). Make a bundle I can open in ChimeraX on my laptop.

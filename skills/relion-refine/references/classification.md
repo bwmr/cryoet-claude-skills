@@ -1,7 +1,7 @@
 # 3D classification (particle series)
 
-`scripts/class3d.sbatch` runs both kinds; Relay: "3D classification" jobs (`DoAlignment`), selection with the MCP tool
-`select_3d_classes` (`relay.md`). Recipe after TomoGuide (Engel lab, RELION 5 tomo), with our own numbers.
+`scripts/class3d.sbatch` runs both kinds (under EXECUTION_BACKEND=relay see `relay.md` for the job-type equivalents).
+Recipe after TomoGuide (Engel lab, RELION 5 tomo).
 
 ## When
 - **Cleaning picks** (template matching over-picks: membranes, ice, other complexes) - right after the first coarse
@@ -27,12 +27,12 @@
    classes, more noise fitting). 25 iterations; converged when `_rlnChangesOptimalClasses` flattens near 0 (often
    ~iteration 20). Read class sizes + resolutions with `relion_star_printtable run_itNNN_model.star
    data_model_classes rlnClassDistribution rlnEstimatedResolution`, then LOOK at the classes (ChimeraX, same level).
-   **Failure signature** (seen at bin4, box 96, 41-tilt 2D stacks, 5.6k 70S re-picks): all K classes ~1/K, sizes frozen
+   **Failure signature** (typical of small, low-resolution, over-picked sets at bin4): all K classes ~1/K, sizes frozen
    from iteration 2, `_rlnMaxValueProbDistribution` = 1.0 for every particle, class maps more different the higher T
-   (CC 0.91 at T 0.5 -> 0.52 at T 4) = random splits fitted to noise. Check it by cross-tabulating classes against
+   = random splits fitted to noise. Check it by cross-tabulating classes against
    anything known (pick category, TM score, tomogram): equal mixes in every class = nothing separated. Then use the
    subset test below instead of reading the class maps.
-4. **Select** classes (Relay: `select_3d_classes`; direct: filter `run_itNNN_data.star` on `_rlnClassNumber`), keeping
+4. **Select** classes (filter `run_itNNN_data.star` on `_rlnClassNumber`), keeping
    generously at bin4. Re-refine the subset with Refine3D (gold-standard), then judge on ONE mask.
 
 ## Masks for classification/refinement
@@ -41,25 +41,24 @@ threshold (all low-resolution features inside), extend ~3 px, soft edge; check t
 by volume, fscrand_hi). For a bin1 mask, smooth the bin1 map (Gaussian) before choosing the threshold.
 
 ## Test the benefit with a same-pose control
-A subset that keeps RELION poses compared against the full set with M-refined poses mixes two effects. Our test
-(70S ribosomes, 14,879 particles, 2.832 A/px): no-align K=5 T=4 on the RELION consensus poses, 25 iterations, 4.1 h on
-CPU (5 MPI x 4 threads) -> classes 51/26/14/5/4%; three were real states (P-tRNA only; + A-site/factor; + E-site/L1,
-head swivel), two (9%) junk-like. In M, all-particles-with-RELION-poses 7.96 A vs classes 1-3 (91%) 7.92 A vs class 3
-alone (51%) 8.32 A -> dropping junk gained 0.04 A; states were not the global limit at 7-8 A. Pattern: add the
-subset AND an "all particles, same poses" control species/run, compare those two only.
+A subset that keeps RELION poses compared against the full set with M-refined poses mixes two effects. Run the
+no-align classification (K ~5, high T) on the consensus poses, then check which classes are real states and which are
+junk-like. Add the subset AND an "all particles, same poses" control species/run to M and compare those two only.
+Illustration (ribosome-like, large compact high-contrast complex): dropping junk classes gave a small gain, and the
+states were not the global resolution limit at 7-8 A; do not expect more on other targets without testing.
 
 ## Are new picks real? Subset backprojection with size-matched controls
-Works where unsupervised classification fails, and answers the re-pick question directly. After the K=1 alignment,
-split its `run_itNNN_data.star` by category (new picks on nothing / new picks on another species / picks that
-match the current set) and draw 3 random size-matched subsets of the matched picks as controls. Backproject each
-with its aligned poses: `relion_refine_mpi --ios <subset opt set> --ref <K=1 map> --K 1 --iter 1 --skip_align`
-(minutes on CPU; `relion_reconstruct` does not read tomo optimisation sets). Low-pass ~25 A, normalise in the
-mask, compare: CC with each control (controls among themselves = the noise floor), and density in the parts that
-tell the species apart. Example (70S re-picks, 10 tomograms, bin4, 25 A): controls CC 0.972 with each other, 30S/50S
-lobe ratio 0.64-0.69. Picks on nothing (582): CC 0.96, ratio 0.64 -> real 70S, +13%. Picks on current 50S (562):
-CC 0.83, ratio 0.08 -> 50S subunits hit by the 70S template; no 30S grew from the 70S reference, so the alignment
-did not create one (reference-bias control). Scripts: the re-pick project's `subset_recon/{make_subsets,compare}.py`.
+Works where unsupervised classification fails, and answers the "is the pick the right species" question directly. After
+the K=1 alignment, split its `run_itNNN_data.star` by category (e.g. new picks on nothing / new picks on another
+species / picks that match the current set) and draw 3 random size-matched subsets of the matched picks as controls.
+Backproject each with its aligned poses: `relion_refine_mpi --ios <subset opt set> --ref <K=1 map> --K 1 --iter 1
+--skip_align` (minutes on CPU; `relion_reconstruct` does not read tomo optimisation sets). Low-pass ~25 A, normalise in
+the mask, compare: CC with each control (controls among themselves = the noise floor), and density in the parts that
+tell the species apart. Target-specific example (ribosomes picked with a 70S template): compare the 30S-lobe to
+50S-lobe density ratio with the controls'. A candidate set matching the controls (CC and ratio) is real 70S; a lower
+CC with a ratio near 0 means 50S subunits hit by the 70S template. Check that no 30S density grew from the
+reference (reference-bias control).
 
 ## Postprocess at low resolution
-`--auto_bfac` needs a Guinier range: it is unreliable worse than ~6 A. Use a fixed B (`ADHOC_BFAC`, e.g. -75 near
-10 A; TomoGuide used -200 at bin4 Nyquist ~15 A) and say which B was used; the FSC does not depend on it.
+`--auto_bfac` needs a Guinier range: it is unreliable worse than ~6 A. Use a fixed B (`ADHOC_BFAC`, e.g. about -75 near
+10 A, more negative at coarser resolution) and say which B was used; the FSC does not depend on it.

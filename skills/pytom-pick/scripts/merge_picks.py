@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """Merge per-tomogram pytom-match-pick STARs into one coordinate STAR for Warp/Relay, with counts per tomogram.
 
-  merge_picks.py --in 'results-70S/*_particles.star' --angpix-tag 5.66Apx --out picks_70S.star
-  merge_picks.py --in 'results-50S/*_particles.star' --angpix-tag 5.66Apx --out picks_50S.star \
-      --exclude-near picks_70S.star --radius 50            # drop subunit picks within 50 A of a full-particle pick
+  merge_picks.py --in 'results-<full>/*_particles.star' --angpix-tag <tag>Apx --out picks_<full>.star
+  merge_picks.py --in 'results-<sub>/*_particles.star' --angpix-tag <tag>Apx --out picks_<sub>.star \
+      --exclude-near picks_<full>.star --radius 50          # drop subunit picks within 50 A of a full-particle pick
   merge_picks.py ... --compare old_picks.star --radius 50  # new / kept / lost vs an existing set (per tomogram)
 
-Tomogram names: pytom writes rlnMicrographName = the tomogram file stem (e.g. TS_01_5.66Apx). The stem is cut back to
+Tomogram names: pytom writes rlnMicrographName = the tomogram file stem (e.g. TS_01_<tag>Apx). The stem is cut back to
 the series name (strip --angpix-tag, any --strip-prefix such as rec_) and written as <series><--name-suffix>
-(default .tomostar, which Warp ts_export_particles and Relay "Import particle positions" match). Coordinates stay in
-TM pixels (rlnDetectorPixelSize, kept): give that pixel to the importer (Relay PixelSize / COORDS_ANGPIX).
+(default .tomostar, which Warp ts_export_particles and Relay "Import particle positions" (Relay) match). Coordinates stay in
+TM pixels (rlnDetectorPixelSize, kept): give that pixel to the importer (COORDS_ANGPIX; Relay PixelSize).
 Distances for --exclude-near / --compare are in Angstrom, using that file's rlnDetectorPixelSize unless an explicit pixel
 is given (--angpix-exclude for --exclude-near, --angpix-other for --compare; it always wins; Angstrom coordinates -> 1).
-The two are separate on purpose: excluding near our own 70S picks (TM pixel, column correct) while comparing with a
+The two are separate on purpose: excluding near the full-particle picks (TM pixel, column correct) while comparing with a
 RELION set (stale column) is the usual combination. Give it for every RELION/Relay refinement STAR: their
 per-particle rlnDetectorPixelSize is the STALE picking pixel while the coordinates are in the export pixel (optics
 rlnImagePixelSize) - trusting the column turns every "kept" into "lost" + "new". Works with any STAR whose particle loop has
@@ -79,10 +79,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--in", dest="inp", required=True, nargs="+", help="per-tomogram STARs (globs ok)")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--angpix-tag", default="", help="tomogram filename tag to strip, e.g. 5.66Apx")
+    ap.add_argument("--angpix-tag", default="", help="tomogram filename tag to strip, e.g. 11.33Apx")
     ap.add_argument("--strip-prefix", nargs="*", default=["rec_"])
     ap.add_argument("--name-suffix", default=".tomostar", help="appended to the series name ('' = bare name)")
-    ap.add_argument("--exclude-near", help="STAR whose picks remove ours within --radius A")
+    ap.add_argument("--exclude-near", help="STAR whose picks remove these picks within --radius A (e.g. the full-particle picks)")
     ap.add_argument("--compare", help="existing STAR: report new / kept / lost per tomogram within --radius A")
     ap.add_argument("--radius", type=float, default=50.0, help="A")
     ap.add_argument("--angpix-other", type=float, default=None, help="coordinate pixel of --compare (overrides its rlnDetectorPixelSize)")

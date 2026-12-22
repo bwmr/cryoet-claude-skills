@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Build a pytom template + soft spherical mask from your own map (or two half-maps) at the template-matching pixel.
 
-  make_template.py --map half1.mrc [--map2 half2.mrc] --angpix-in 2.832 --angpix 5.664 --box 96 \
-      --mask-radius-px 24 --out-template tpl.mrc --out-mask mask.mrc [--lowpass A] [--no-invert] [--flip-hand]
+  make_template.py --map half1.mrc [--map2 half2.mrc] --angpix-in <in-apix> --angpix <tm-apix> --box <N> \
+      --mask-radius-px <R> --out-template tpl.mrc --out-mask mask.mrc [--lowpass A] [--no-invert] [--flip-hand]
 
 Template = mean of the half-maps (or the one map), cosine low-pass (default: Nyquist of the TM pixel, 2 x --angpix),
 resampled about the box centre (index N//2, RELION/M convention) to --angpix and --box, then INVERTED (dark protein,

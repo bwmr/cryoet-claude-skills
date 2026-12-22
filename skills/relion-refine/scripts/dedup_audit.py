@@ -7,7 +7,7 @@ that plateaus at 0.10-0.14 towards Nyquist instead of decaying. It cannot be fix
 
 Centres in Angstrom = coordinate x _rlnImagePixelSize (EXPORT pixels, not tilt-series pixels) - _rlnOrigin*Angst.
 (Using the tilt-series pixel by mistake silently changes the radius: a "20 A audit" becomes a ~33 A one.)
-Pairs are found per tomogram within --radius A (default 20; anything 5-150 A drops the same set on 70S data).
+Pairs are found per tomogram within --radius A (default 20; for well-separated picks a wide range of radii, e.g. 5-150 A, drops the same set).
 
 Usage: "$CRYOET_PYTHON" dedup_audit.py --star particles_abspath.star [--radius 20] [--against other.star] [--write deduped.star]
   --against: also count pairs between this set and an EXISTING pool (supply new particles only once);

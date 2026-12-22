@@ -13,17 +13,17 @@
 #   source "${CLAUDE_SKILL_DIR}/scripts/_lib/cryoet_config.sh"
 #   ls <TOMO_DIR>/*_<ANGPIX>.mrc | wc -l                     # N tomograms -> --array=0-(N-1)
 #   CRYOET_SBATCH_OPTS="--array=0 -o <RESULTSDIR>/logs/%x_%A_%a.out" \
-#   TOMO_DIR=<dir> ANGPIX=5.66Apx XML_DIR=<dir with <series>.xml> TEMPLATE=<tpl.mrc> MASK=<mask.mrc> DIAMETER=<A> \
+#   TOMO_DIR=<dir> ANGPIX=<tag>Apx XML_DIR=<dir with <series>.xml> TEMPLATE=<tpl.mrc> MASK=<mask.mrc> DIAMETER=<A> \
 #   RESULTSDIR=<dir> [TMASK_DIR=<dir>] cryoet_submit gpu 1 00:30:00 "${CLAUDE_SKILL_DIR}/scripts/pytom_array.sbatch"
-#   (test task 0 first; then --array=1-<N-1>%<max parallel>; bin4 tasks need --mem=64G and ~1 h, see SKILL.md)
+#   (test task 0 first; then --array=1-<N-1>%<max parallel>; finer-pixel tasks need more --mem and time, see SKILL.md section 6)
 #
 # Required env: TOMO_DIR, ANGPIX (filename tag between the series name and .mrc, e.g. 11.33Apx), XML_DIR, TEMPLATE,
 #   MASK, DIAMETER (particle diameter in A: sets the angular step when ANGSEARCH is empty, and the extraction
 #   exclusion radius), RESULTSDIR.
-# Optional env: ANGSEARCH (10 deg; empty = derived from DIAMETER), SPLIT ("1 1 1"; "2 2 1" at bin4 to fit GPU memory),
-#   TMASK_DIR (tomogram masks <tomo stem>_mask.mrc; empty = none), HIGHPASS (400 A), RANDOM_PHASE (1),
+# Optional env: ANGSEARCH (10 deg, tuned for ribosome-sized particles; empty = derived from DIAMETER), SPLIT ("1 1 1"; "2 2 1" at bin4 to fit GPU memory),
+#   TMASK_DIR (tomogram masks <tomo stem>_mask.mrc; empty = none), HIGHPASS (400 A, ribosome-tuned), RANDOM_PHASE (1),
 #   PER_TILT (0; 1 = --per-tilt-weighting), CTF_MODEL (empty; phase-flip = template weighted as for phase-flipped
-#   tomograms) - TomoGuide uses both; off by default = the settings validated on our data, test them as an arm,
+#   tomograms) - TomoGuide uses both; off by default (not tested as an arm here), test them on pilot tomograms,
 #   NONSPHERICAL (0; 1 only with a non-spherical template mask), NCAND (2000, max peaks),
 #   NFP (1 = --number-of-false-positives for the automatic cut-off), CUTOFF (empty; -1 forces NCAND peaks),
 #   EXTRA_TM / EXTRA_EXTRACT (more flags), TOMO_LIST (file with tomogram paths, one per line; overrides the glob),
