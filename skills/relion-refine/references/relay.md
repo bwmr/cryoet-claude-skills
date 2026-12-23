@@ -42,6 +42,14 @@ and FAILS on the local queue (current Relay refuses the mismatch at `queue_job`)
   tilt-series data". Extracted and positions-only sets never merge, and Extract takes a single Positions input. If the deployed build
   lacks the fix, ask the user to redeploy rather than working around it with a hand-made combined-positions import
   (users prefer the Relay-native graph).
+  **Merge like with like.** The merger (deploy-20261210, `ParticleStarMerger.CheckColumns`) demands the SAME column set
+  in every input's `data_particles`. A refinement's `run_data.star` has `rlnRandomSubset`; a 3D class selection, a
+  Class3D output fed from selections, and a Deduplicate output do not. So "selection + refine output" (e.g. a core set +
+  re-centred movers) fails at staging with `Cannot merge Particles inputs ... extra columns: [rlnRandomSubset]`, in
+  Deduplicate and in 3D refinement alike. A K=1 no-alignment Class3D pass does NOT strip the column (it keeps what its
+  input had). What works: refine each set on its own first and merge the refine outputs (or merge selections before any
+  refinement). Check before wiring: `awk '/^data_particles/{p=1;next} p&&/^data_/{exit} p&&/^_/{print $1}' <star> | sort`
+  on each input. (Earlier builds merged these; space-1 of the E. coli run did so on 2026-12-12.)
 - **Failed or wrong jobs: clear and re-run** (`clear_job`, fix the parameters, `queue_job`) rather than cloning, and
   delete jobs left obsolete with bad outputs, so the tree stays readable. A Finished job's input edges can be swapped
   (disconnect/connect) without resetting it when the new source carries the same data (e.g. a 3D class selection
