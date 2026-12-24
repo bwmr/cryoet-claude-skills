@@ -78,6 +78,12 @@ and FAILS on the local queue (Relay refuses the mismatch at `queue_job`).
   GPU work: set `UseGpu` and `UseGpuWorkers` false so the job goes to a CPU partition (shorter wait, no idle GPU) and
   give it CPU ranks/threads instead. Blush regularisation needs a GPU even without alignment. Recipe (K=1 local
   alignment, then no-align T sweep 0.5/1/2/4, selection, same-pose control): `classification.md`.
+- **No-align classification needs an absolute-scale reference (verified failure).** With a not-absolute reference (Import
+  map, an M species map) Relay adds `--firstiter_cc` (see Greyscale above); with `--skip_align` and K > 1, RELION 5.0.1 aborts
+  in iteration 1 (`zero non-zero weights were encountered`, then a double free, exit 134). The same 300 particles ran
+  outside Relay with exit 0 without the flag and exit 134 with it. Use the `Reference` output of a RELION refine of the same particles
+  (same frame and box) as the classification reference, after checking that it overlays the poses' frame (e.g. correlation against
+  the M map, both unshifted and shifted by a few pixels).
 - **`clear_job` also clears the job's notes** (alias kept): re-set them with `update_job_info` after a clear.
   An Aborted job can be reconfigured before the clear; clear right after abort may be refused until staging stops.
 - **Resources:** `NProcesses` (MPI ranks; odd, >= 3: GPUs + 1), `NThreads` (per rank), `MemoryPerWorker` GB with total

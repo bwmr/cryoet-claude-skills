@@ -208,3 +208,13 @@ by job id and port, not by directory: keep the ids.
   that folder, and re-run (clone the finished import and the failed extract; see the clone recipe above). Creating your jobs
   in the same order as the original space (so the ids match) also avoids it. Imports from the SAME numbering (or from a
   project whose Motion & CTF job id happens to equal yours) work unchanged.
+- **Space moved from another machine (e.g. a cluster session re-added as a Relay space): two stale path layers.**
+  (1) Tilt-series XML `DataDirectory` = the old absolute path: harmless, because Relay rewrites it at staging to the upstream
+  job directory, so the relative `../<id>/` movie paths still resolve. (2) The per-movie XMLs in the Motion & CTF job
+  (`<movie>.xml`, `Movie DataDirectory="<old path>/frames"`): Extract particles (ts_export_particles) opens the raw movie headers
+  through them and fails with `DirectoryNotFoundException: <old path>/frames` although every average exists. Check:
+  `grep -ho 'DataDirectory="[^"]*"' <space root>/<Motion & CTF job>/*.xml | sort -u`. Fix without touching anyone's job
+  directory: a folder of your own holding copies of the per-movie XMLs with `DataDirectory` set to where the frames live now,
+  plus symlinks to everything else in the Motion & CTF job (`average/`, even/odd, ...); tilt-series XML copies whose movie
+  paths point into that folder (relative to the upstream job directory Relay stages, or absolute); bring those in with
+  Import Warp metadata. Verified: 52/52 series extracted after the fix. Whether to fix the user's own jobs in place is the user's decision.
