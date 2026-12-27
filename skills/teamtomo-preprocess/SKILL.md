@@ -167,4 +167,4 @@ interrupted (job killed) and is redone. `--overwrite` redoes everything - use a 
 ## References
 
 - `references/notes.md` - how batch.py behaves, traps, install details, arm hand-off, job-script lessons.
-- `references/worked-example-empiar10499.md` - public validation numbers (EMPIAR-10499).
+- `references/worked-example-empiar10499.md` - validation numbers on a public dataset.

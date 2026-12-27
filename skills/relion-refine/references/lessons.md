@@ -1,7 +1,7 @@
 # Lessons behind the rules
 
-Each item: the rule, what you see when it is broken, and how to check. Numbers are illustrative; dataset-specific
-detail is in `worked-example-empiar10499.md`.
+Each item: the rule, what you see when it is broken, and how to check. Numbers are illustrative; public dataset
+detail is in `worked-example-empiar10499.md` (site/dataset-specific examples may exist as `worked-example-*.md`).
 
 ## Export
 - **Coordinate units.** M species coordinates are Angstrom (`--coords_angpix 1`); RELION/tomoDRGN STARs are in
@@ -23,23 +23,23 @@ detail is in `worked-example-empiar10499.md`.
 - **Contaminated geometry.** M/MCore runs on another species leave refined Cs and odd Zernikes in the XMLs. Symptom:
   `make_optset.py` warns that Cs varies between optics groups or differs from nominal. Export from an isolated copy
   with Cs reset and odd Zernikes zeroed (`scripts/_lib/reset_ctf_cs.py`); keep defocus, warp and alignment.
-- **Stale per-particle optics columns** ride along from older exports (e.g. `_rlnImageSize 100` on a box-192 set).
+- **Stale per-particle optics columns** ride along from older exports (e.g. an old `_rlnImageSize` on a re-boxed set).
   RELION ignores them; tomoDRGN reads the particle copy first. `make_optset.py` warns.
 - **Deselected tilts count as missing.** With a reduced tilt set, `--max_missing_tilts` must allow for the
   deselected tilts too, or whole series vanish from the export. Set it from the number of disabled tilts per series.
-- **`--max_missing_tilts` drops edge particles** when the geometry changes (e.g. after an alignment swap a few
-  dozen out of tens of thousands): real, not a bug - report the count.
+- **`--max_missing_tilts` drops edge particles** when the geometry changes (e.g. after an alignment swap, usually a small
+  fraction of the set): real, not a bug - report the count.
 - `--input_data` lists must be on shared storage; a compute node cannot see the login node's /tmp.
 
 ## Layout and resources
 - 1 leader + 1 follower per GPU, odd total (gold-standard splits followers between halves). Many followers with few
-  threads each (e.g. 12 ranks x 4 threads) was much slower despite 100% GPU utilisation.
+  threads each (e.g. 12 ranks x 4 threads) can be much slower despite 100% GPU utilisation.
 - A node that aborts a rank twice (CUDA error 700, "Aborted") can then deadlock MPI and hold the GPUs for hours.
   Exclude that node; the same job usually finishes on 2 GPUs / 3 ranks elsewhere.
-- VRAM: a box ~200 particle-series refine can fill an 80 GB GPU. Check `nvidia-smi` memory early in iteration 1
+- VRAM: a large-box (~200 px) particle-series refine can fill a high-memory GPU. Check `nvidia-smi` memory early in iteration 1
   before choosing finer sampling or larger `--pool`.
 - Preread RAM ~= one float copy x (workers + 2) + working set (measure per-process RSS; `sstat` counts page cache).
-  Scratch staging runs at the node disk's speed (~10 min per 100 GB on local NVMe/xfs) regardless of MPI layout. A
+  Scratch staging runs at the node disk's speed (minutes per 100 GB on local NVMe) regardless of MPI layout. A
   network scratch mount, or a small /tmp, is worse than reading in place.
 - Watch GPU power, not utilisation: low power at 0% = staging or stalled; high power at 100% = real compute.
 - `--mem=0` means "the site default" on many Slurm setups, which may be far below the node's RAM: always explicit.
@@ -52,8 +52,8 @@ detail is in `worked-example-empiar10499.md`.
   scratch/preread, mpirun/srun, particle count or box size - do not tune those first.
 - **`--firstiter_cc` hides a bad reference in iteration 1.** CC mode makes hard assignments: every particle shows 1
   significant sample and MaxValueProb 1.0 whatever the reference, even a wrong-frame map. Diagnose greyscale and
-  hand WITHOUT the flag (bench_iter1 arms); a healthy own-data reference gives single-digit median samples and
-  MaxValueProb ~0.3.
+  hand WITHOUT the flag (bench_iter1 arms); a healthy own-data reference typically gives single-digit median samples and
+  MaxValueProb of a few tenths.
 - **Hand.** Seeding with the wrong-hand map converges to the wrong hand and stalls far worse than the data allow
   (several-fold worse resolution). The defocus-hand check of the tilt series does not test the reference. Check
   BEFORE the first full refinement (SKILL.md step 5): bench both hands without `--firstiter_cc`; if both are flat
@@ -73,7 +73,7 @@ detail is in `worked-example-empiar10499.md`.
   earlier value was already the real limit, not that the re-export failed: the curves agree shell by shell to the old
   Nyquist and the new one keeps some correlation beyond it (zero beyond it = upsampled images from binned averages).
 - **Flat FSC tail.** With the FSC hovering around 0.1-0.15 over 1-2 A, the refine's final resolution and the post-process
-  0.143 crossing can differ by ~1 A on the same mask: report the post-process number and say the tail is flat.
+  0.143 crossing can differ by up to ~1 A on the same mask: report the post-process number and say the tail is flat.
 - **`--solvent_correct_fsc`.** A solvent mask alone does not drive sampling: without the flag RELION refines against
   the unmasked FSC (often half the masked resolution). It is honoured on `--continue` (switch-on only).
   `refine_status.py` notes it when the optimiser has a mask but the flag is off.
@@ -85,13 +85,12 @@ detail is in `worked-example-empiar10499.md`.
   from the optics table.
 - **Crowded targets: `--always_cc` / small `--maxsig`.** Both have been reported to help with particles in crowded
   environments (relion #1179: pure-CC scoring as in STOPGAP, reported to help subtomogram classification; or MAP with
-  limited marginalization via a small `--maxsig`, the RELION developers' suggestion), but this could not be verified on
-  an in-cell 70S ribosome dataset (14.9k particles, box 192 @ 2.832 A, `--sigma_ang 3` refine at 8.48 A):
-  `--always_cc` aborted in iteration 1 (RELION 5.0.1, `BackProjector::reconstruct` "unexpectedly small, yet non-zero
-  sigma2", the bug reported in the issue); `--maxsig 1` gave 8.48 A (1 significant sample, MaxValueProb 0.41 vs 0.23,
-  23 iter, 16.5 h vs 11.5 h) and `--maxsig 10` 8.53 A; cross-FSC vs an EMDB 70S re-fitted into each frame rose only
-  0.02-0.04 at 8-12 A. Classification with `--always_cc` was not tested. On another target, only when the user asks,
-  and as a side arm next to the normal refine, compared on one mask and a re-fitted guard (see "Separate refines ... rotate" below).
+  limited marginalization via a small `--maxsig`, the RELION developers' suggestion). In a test on an in-cell
+  ribosome refine neither gave a meaningful gain: `--always_cc` aborted in iteration 1 on RELION 5.0.1
+  (`BackProjector::reconstruct` "unexpectedly small, yet non-zero sigma2", the bug reported in the issue), and small
+  `--maxsig` values left the resolution unchanged at a longer run time. Classification with `--always_cc` was not
+  tested. On another target, only when the user asks, and as a side arm next to the normal refine, compared on one mask
+  and a re-fitted guard (see "Separate refines ... rotate" below).
 - `--norm` is a silent no-op for particle series (`_rlnDoCorrectNorm 0`); only `--scale` is live.
 
 ## Initial models
@@ -108,13 +107,13 @@ detail is in `worked-example-empiar10499.md`.
   `postprocess.sbatch HALF1=.. HALF2=..`.
 - **Rescale a mask by pixel size before padding** it into a bigger box; padding alone shrinks it in Angstrom and
   gives a fake high resolution (with fscrand_hi far above 0.05).
-- **Cross-half duplicates** (re-picks within ~20 A in opposite halves) correlate the half-maps directly; a few
-  hundred pairs in tens of thousands can make a ~7 A map read ~5 A. fscrand_hi cannot see it; the FSC plateaus at
+- **Cross-half duplicates** (re-picks within ~20 A in opposite halves) correlate the half-maps directly; a small
+  fraction of paired particles can make a map read more than 1 A better than the truth. fscrand_hi cannot see it; the FSC plateaus at
   0.10-0.14 toward Nyquist instead of decaying. Audit before every refinement; it cannot be undone after.
-- **Separate refines of the same particles can rotate as a whole.** C1 refines started from the same inputs ended with
-  the whole frame rotated by 10.0 / 4.8 deg vs the parent (every particle moved by that angle, p90 within 0.6 deg;
-  the parent map fits the new one at CC 0.999). Signature: a near-constant per-particle angle difference. A guard map
-  or mask placed in the parent's frame then reads a collapsed cross-FSC already at 20 A (0.78 -> 0.06) - not overfitting.
+- **Separate refines of the same particles can rotate as a whole.** C1 refines started from the same inputs can end
+  with the whole frame rotated by several degrees vs the parent (every particle moved by about the same angle, the
+  parent map still fits the new one at CC ~1). Signature: a near-constant per-particle angle difference. A guard map
+  or mask placed in the parent's frame then reads a collapsed cross-FSC already at low resolution - not overfitting.
   Re-fit the guard into every arm's frame with m-refine `fit_guard.py --hand original --fix-scale 1.0` (the parent too, so
   each arm goes through the same resampling) and compare those numbers; `measure_halfmaps.py` reports such a drop as
   REGISTRATION.

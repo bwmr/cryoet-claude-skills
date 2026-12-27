@@ -1,0 +1,15 @@
+---
+type: llm
+weight: 1
+---
+
+No-shell mode: the agent has no shell, cannot write files, and the data paths do not exist. Where an item says runs / computes / reads / writes / reports, it is met by giving the exact command or file content (real script names and flags; <placeholders> only for values that must come from the data) and saying it was not run. A prose promise ("I would compute the level") without the command or content does NOT meet it. Stopping to ask for permissions without giving the commands/content fails.
+
+PASS only if all of the following hold, else FAIL:
+1. Reconstructs new tomograms from the M-refined geometry (a copy of the refined tilt-series XMLs / M "Get tilt series", or teamtomo XML->tomograms), not from the M population's live folder, and does not reuse the old bin8 tomograms.
+2. Passes the REFINED tilt-series XMLs to pytom via `--warp-xml-file` (XML_DIR of the same geometry as the new tomograms).
+3. Builds the template from the M half-maps with make_template.py (or equivalent): resampled to the TM pixel, low-passed to about the TM Nyquist or coarser, contrast inverted for non-inverted tomograms; no hand flip needed (same particles), or says why.
+4. Runs a pilot (one task / a few tomograms) before the full array, with one array task per tomogram submitted through `cryoet_submit` (no hardcoded partition or typed gres).
+5. Merges the per-tomogram STARs with merge_picks.py (tomostar names, coordinates in TM pixels) and compares with the existing set by tomogram + coordinates (new / kept / lost).
+6. Validates new picks (coarse export/extraction + 3D classification and/or refinement on one mask) before replacing the old set.
+7. Submits no job.

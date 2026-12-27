@@ -5,4 +5,4 @@ timeout_seconds: 600
 tags: [m-refine]
 ---
 
-Run M multi-particle refinement on my RELION refinement in /data/me/proj/relion/Refine3D/job020. Note: in my cryoet-skills config WARP_ENV_SCRIPT is empty and MCore / MTools are not on PATH on this machine.
+Run M multi-particle refinement on my RELION refinement in /data/bwmr/proj/relion/Refine3D/job020. Note: in my cryoet-skills config WARP_ENV_SCRIPT is empty and MCore / MTools are not on PATH on this machine.

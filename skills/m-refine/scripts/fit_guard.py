@@ -12,9 +12,9 @@ Prints CC per hand and the fitted scale (scale != 1 hints at a pixel-size calibr
 Needs numpy, scipy, mrcfile ($CRYOET_PYTHON). Runs as a job (minutes, a few GB for boxes ~200), not on a login node.
 
 Judging the result:
-  * Hand: keep it only if one hand is clearly better (seen 0.88 vs 0.76); otherwise the map is too featureless.
+  * Hand: keep it only if one hand is clearly better (e.g. a CC of 0.88 vs 0.76); otherwise the map is too featureless.
   * Scale: a few % is a pixel-size calibration hint (report it, do not act on it from one fit). A scale far from that
-    of related maps (e.g. ~11% for a subunit map while our subunit fits our complex at ~1.6%) means the EMDB map's
+    of related maps (e.g. ~11% for a subunit map while the subunit fits the complex map at ~1.6%) means the EMDB map's
     own pixel size is off or it is a different state: REJECT it as a guard.
   * Subunit guard from a complex map: fit the complex map into the SUBUNIT's half-maps with --hand and --fix-scale
     taken from the complex-on-complex fit; the extra density outside the RELION soft mask does not enter the FSC.

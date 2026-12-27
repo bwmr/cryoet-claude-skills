@@ -3,7 +3,7 @@
 ## Deliberate rules
 - **Hand is decided against an atomic model, before any display.** Dock a deposited model into the map AS-IS and into
   the map FLIPPED, under the particle mask, refine each (e.g. 8 -> 5 -> 4.5 Å low-pass), and score the mean map z-score
-  at heavy atoms. The correct hand wins clearly (roughly 2x in z-score in our experience); run the same test on a
+  at heavy atoms. The correct hand wins clearly (typically a clear margin, e.g. ~2x in z-score); run the same test on a
   deposited map of known hand as a control. Map-vs-map correlation and low-resolution envelope fits do NOT decide hand
   (~1% margins).
 - **Flip the MAP, never the model.** Mirror the map (and its mask and local-resolution map, on the same axis) and keep

@@ -37,7 +37,7 @@ Refer to other skills by bare name (`relion-refine`), never by path or `plugin:`
 - Keep every hard-won lesson, but state it as a general rule with the *symptom* and *check* ("if X, you will see Y;
   check with Z"). Dataset specifics go to `references/worked-example-empiar10499.md`: short, public facts only
   (EMPIAR-10499 / EMD-11650 / EMPIAR-11843 are public), light on result numbers.
-- Remove: internal (unpublished) lab datasets and their numbers, /orcd paths, node names, lab-only script names that are not
+- Remove: internal (unpublished) lab datasets and their numbers, site-specific absolute paths, node names, lab-only script names that are not
   shipped (replace with what the step does, or ship it).
 - JOLT (unreleased-preprint picker): keep as optional, gated on `cryoet_have jolt`, marked `<!-- TODO(jolt-preprint) -->`.
 - `lint: allow` at end of a line suppresses tools/lint.py for that line -- use only for documented examples.

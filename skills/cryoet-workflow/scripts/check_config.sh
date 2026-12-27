@@ -46,7 +46,7 @@ probe() { # stage label activation-check
       elif ! ( cryoet_activate relion >/dev/null 2>&1; command -v "${RELION_MPI_LAUNCHER:-mpirun}" >/dev/null ); then
         row "$label" FAIL "RELION activates but ${RELION_MPI_LAUNCHER:-mpirun} is not on PATH (add the MPI module to RELION_ENV_SCRIPT or a wrapper)"
       else row "$label" ok "activates, ${RELION_MPI_LAUNCHER:-mpirun} found"; fi ;;
-    warp|tomodrgn)
+    warp|tomodrgn|pytom)
       if ( cryoet_activate "$st" >/dev/null 2>&1 ); then row "$label" ok "activates"; else row "$label" FAIL "configured but cryoet_activate $st fails"; fi ;;
     m) ( cryoet_activate warp >/dev/null 2>&1 && command -v MCore >/dev/null ) && row "$label" ok "MCore found" || row "$label" FAIL "MCore not on PATH after warp activation" ;;
 
@@ -57,6 +57,7 @@ probe warp      warptools-preprocess
 probe imod      "  imod (etomo aligners)"
 probe aretomo3  "  aretomo3"
 probe teamtomo  teamtomo-preprocess
+probe pytom     pytom-pick
 probe relion    relion-refine
 probe m         m-refine
 probe tomodrgn  tomodrgn-run

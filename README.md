@@ -8,7 +8,8 @@ figure. They work on any Slurm cluster, or on a single workstation, and use what
 | `cryoet-workflow` | **Start here.** Sets up your config, reports which stages can run on your machine, plans the pipeline with you and runs each stage in a subagent | - |
 | `warptools-preprocess` | WarpTools 2.0: motion/CTF, import, alignment (etomo patches/fiducials, AreTomo3, imported alignments), defocus-hand check, tilt-series CTF, reconstruction; several alignment arms side by side | WarpTools (+ IMOD / AreTomo3 for those aligners) |
 | `teamtomo-preprocess` | [teamtomo-workflows](https://github.com/jtcarrion/teamtomo-workflows): tomograms from Warp XMLs, or TeamTomo alignment + CTF + reconstruction written back as a Warp arm | teamtomo-workflows env |
-| `relion-refine` | `ts_export_particles --2d` and RELION 5 gold-standard auto-refine: preflight, reference/mask prep, RAM/scratch sizing, monitoring, postprocess with an honest FSC readout | RELION 5, WarpTools |
+| `pytom-pick` | [pytom-match-pick](https://github.com/SBC-Utrecht/pytom-match-pick) template matching on Warp tomograms with per-tomogram Warp XMLs: templates from your own map, hand test, Slurm array, merged STAR for Warp/Relay, re-pick after M | pytom-match-pick, WarpTools tomograms |
+| `relion-refine` | `ts_export_particles --2d` and RELION 5 gold-standard auto-refine and 3D classification: preflight, reference/mask prep, RAM/scratch sizing, monitoring, postprocess with an honest FSC readout | RELION 5, WarpTools |
 | `m-refine` | M (MTools/MCore) multi-particle refinement on a cloned population, staged by round, with audit and overfitting checks | WarpTools/M build |
 | `tomodrgn-run` | [tomoDRGN](https://github.com/bpowell122/tomodrgn) VAE training, k-means analysis, class review, selections mapped back to RELION/Warp | tomoDRGN |
 | `chimerax-figures` | ChimeraX `.cxc` scripts + map bundles: single maps, local-resolution colouring, side-by-side comparisons, model + ligand close-ups; configurable style | ChimeraX (local is fine); optional [calc_level_ChimeraX](https://github.com/mariacarreira/calc_level_ChimeraX) |
@@ -40,11 +41,11 @@ Note: Ask Claude **"what can I run here?"** to show which tools are supported. (
 just say **"resume the project in /path/to/dir"**. The project record (`cryoet_project.json`) carries every decision, path and job id,
 so nothing is lost, and short sessions cost far less than one long one!
 
-**What to expect** (end-to-end test, EMPIAR-10499, 6 tilt series, 2,813 ribosomes, raw movies to a 7.3 A M map):
+**What to expect** (one example run on public data, for scale only: EMPIAR-10499, 6 tilt series, 2,813 ribosomes, raw movies to a 7.3 A M map; yours will differ with dataset and cluster):
 
 | | |
 |---|---|
-| GPU | about 15 A100-hours |
+| GPU | about 15 GPU-hours (A100-class) |
 | Disk | about 40 GB (raw movies symlinked) |
 | Claude usage (API-equivalent) | about $2-6 per turn in fresh per-stage sessions, up to $20/turn late in one long session; $123 for the whole test, which was run mostly as one long session |
 | Your time | about 25 short replies: setup, intake, one approval per stage, and the decision gates (alignment, defocus hand, particle check, map hand, tomoDRGN classes, M rounds) |

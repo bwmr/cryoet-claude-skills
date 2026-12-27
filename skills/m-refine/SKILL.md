@@ -186,13 +186,14 @@ Monitoring: show the env file and the submit line, submit, record job ids; poll 
   requested size; a different size destroys the inherited deformation. Repeat the stored size every round (xml_diff
   fails the round on a lossy resize unless `ALLOW_RESIZE=1`). Choose the first grids by ORIENTATION: the image-warp grid (W x H) follows the raw tilt images
   (acquisition frame), the volume-warp grid (X x Y) follows the tomogram. With a tilt axis near 90 deg these are
-  rotated against each other, so the two grids need OPPOSITE aspect ratios (e.g. 5760x4092 frames -> image warp 6x4,
-  4092x5760 tomogram -> volume warp 6x8x2x10). Check frame dimensions and `<AxisAngle>` in the XML before choosing.
+  rotated against each other, so the two grids need OPPOSITE aspect ratios (e.g. landscape frames -> image warp 6x4,
+  portrait tomogram -> volume warp 6x8x2x10). Check frame dimensions and `<AxisAngle>` in the XML before choosing.
 - **Particle density decides.** Particles per tilt series predicts whether NEW shared terms can be fitted: several
   hundred/TS refine well; well under ~150/TS, refinement from that set alone tends to hurt. Then use iter 0 (M as a
   reconstructor), geometry only without `--refine_particles`, or a dense companion species that carries the geometry
   (M counts particles across all species for `--min_particles`; judge only the subset species). Never merge
-  overlapping sets into one species (duplicates). A heuristic from two datasets - state it as such.
+  overlapping sets into one species (duplicates). The thresholds are a heuristic from ribosome-like (large, compact,
+  high-contrast) targets - state it as such; small or flexible targets may need more particles per series.
 - **Poses.** M refines locally toward its current reference: gross pose errors survive any number of rounds (fix them
   with a RELION global search); poses better than the reference get dragged back. Poses and image warp are frame-locked
   to the alignment: never carry them into a different tilt-series alignment. Importing new RELION orientations as a
@@ -213,6 +214,7 @@ Monitoring: show the env file and the submit line, submit, record job ids; poll 
 - `references/lessons.md` - the detailed lessons behind the rules above (mask convention, transfer cost, overfitting,
   resize trap, logs, weight threshold).
 - `references/worked-example-empiar10499.md` - the public EMPIAR-10499 ribosome run (schedule, outcome, caveats).
+  Site/dataset-specific worked examples may exist as `references/worked-example-*.md`.
 - `references/relay.md` - the same stage through the Relay MCP server (EXECUTION_BACKEND=relay).
 - `scripts/` - `create_population.sbatch`, `mcore_round.sbatch`, `xml_diff.py`, `check_transfer.py`, `m_status.py`,
   `measure_halfmaps.py`, `make_binary_mask.py`; `_lib/reset_ctf_cs.py` (shared).

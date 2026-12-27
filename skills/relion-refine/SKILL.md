@@ -1,6 +1,6 @@
 ---
 name: relion-refine
-description: Export cryo-ET particle series with WarpTools ts_export_particles --2d and run RELION 5 gold-standard 3D auto-refine (relion_refine_mpi) on a Slurm cluster or a workstation, directly or through the Relay MCP server (EXECUTION_BACKEND=relay) - preflight checks, reference/mask preparation, reference hand and greyscale checks, preread-vs-scratch RAM sizing, job submission, monitoring with crash/stall detection, and postprocess with an honest FSC readout (also for half-maps from other programs). Use this whenever the user wants to extract/export particles for RELION, refine a particle set, re-refine a subset, continue or resume a refinement, check why a refine is slow or stuck, size GPUs/MPI ranks/memory for relion_refine_mpi, or postprocess/measure a refinement or a pair of half-maps - even if they only say "refine these particles", "run auto-refine" or "export at 2 A box 200". Particle-series (2D) pipeline only, RELION 5+.
+description: Export cryo-ET particle series with WarpTools ts_export_particles --2d and run RELION 5 gold-standard 3D auto-refine and 3D classification (relion_refine_mpi) on a Slurm cluster or a workstation, directly or through the Relay MCP server (EXECUTION_BACKEND=relay) - preflight checks, reference/mask preparation, reference hand and greyscale checks, preread-vs-scratch RAM sizing, job submission, monitoring with crash/stall detection, and postprocess with an honest FSC readout (also for half-maps from other programs). Use this whenever the user wants to extract/export particles for RELION, refine a particle set, re-refine a subset, continue or resume a refinement, check why a refine is slow or stuck, size GPUs/MPI ranks/memory for relion_refine_mpi, or postprocess/measure a refinement or a pair of half-maps, classify particles in 3D (clean template-matching picks, separate states, with or without alignment) - even if they only say "refine these particles", "run auto-refine" or "export at 2 A box 200". Particle-series (2D) pipeline only, RELION 5+.
 ---
 
 # RELION 5 particle-series refinement (export -> refine -> measure)
@@ -65,7 +65,7 @@ cryoet_have warp   || echo "WarpTools not configured: export (step 2) unavailabl
 | Particle coordinate STAR (any picker; tomoDRGN-filtered; M species) | user path | consumed | any picker, tomodrgn-run, m-refine |
 | M-refined XML folder (re-export after M) | `<m_project>/...xml` | consumed (copy, Cs reset) | m-refine |
 | Exported particle series | `<OUTSTAR>.star`, `<stem>_tomograms.star`, `<processing>/particleseries/*.mrcs` | produced | tomodrgn-run (re-export with `PREMULT=0`) |
-| Our optimisation set (pass as `--ios`) | `<stem>_abspath.star`, `<stem>_abspath_optimisation_set.star` | produced | m-refine, tomodrgn-run |
+| Optimisation set (pass as `--ios`) | `<stem>_abspath.star`, `<stem>_abspath_optimisation_set.star` | produced | m-refine, tomodrgn-run |
 | Reference / mask on the export grid | `ref_<apix>A_box<N>_lp<L>.mrc`, `mask_<apix>A_box<N>.mrc` | produced | m-refine (same mask for re-measurement) |
 | Refinement | `Refine3D/<job>/run_data.star`, `run_half{1,2}_class001_unfil.mrc`, `run_class001.mrc`, `RELION_JOB_EXIT_SUCCESS` | produced | m-refine (seed), tomodrgn-run (poses), chimerax-figures |
 | Postprocess | `<OUTDIR>/postprocess{.mrc,_masked.mrc,.star,.log}`, `postprocess_locres_locres.mrc` | produced | chimerax-figures |
@@ -97,7 +97,7 @@ the Warp XMLs or `.settings` (else `MICROSCOPE_CS_MM`).
    warp and alignments.
 2. **Export** - `scripts/export_particles.sbatch` (GPU, its OWN allocation). One-series test first
    (`SERIES=<id> TOMOSTAR_DIR=<dir>`), then the full set. Use `OUTPROC` for any second particle set at an already-used
-   pixel size. Set `EXPECTED_N` / `EXPECTED_TS`. It ends with `make_optset.py`: our own optimisation set with absolute
+   pixel size. Set `EXPECTED_N` / `EXPECTED_TS`. It ends with `make_optset.py`: a self-contained optimisation set with absolute
    image paths, plus checks (count, optics pixel/box, premultiplied = 1, no negative coordinates, Cs, stale
    per-particle optics). Its FAIL lines stop the pipeline. A few particles fewer than expected is normal when
    `--max_missing_tilts` drops edge particles - report the number; with deselected tilts, raise `MAX_MISSING`.
@@ -149,6 +149,11 @@ the Warp XMLs or `.settings` (else `MICROSCOPE_CS_MM`).
    plus `--ntasks=16 --cpus-per-task=1` in `CRYOET_SBATCH_OPTS` (a separate `--locres` call with `--adhoc_bfac` =
    the fitted B-factor: relion_postprocess refuses `--auto_bfac` with `--locres`). It prints FSC 0.143 and
    `fscrand_hi` (must be <= 0.05).
+
+**3D classification** (cleaning picks, states): `scripts/class3d.sbatch` - `ALIGN=1 K=1` local-search alignment on GPU,
+then `ALIGN=0` no-align classification on CPU (`cryoet_submit cpu`) as a T sweep (0.5/1/2/4); recipe, monitoring,
+masks and the same-pose control for judging a subset in `references/classification.md`. Postprocess worse than
+~6 A: fixed `ADHOC_BFAC`, not `--auto_bfac`.
 
 **Report:** particles in, particles in `run_data.star`, iterations, final resolution (postprocess, masked),
 fscrand_hi, median MaxValueProb / significant samples, mask used (file + enclosed volume), duplicates removed. Give
@@ -207,7 +212,7 @@ raw counts next to every fraction.
 ## Never
 
 `--delete_intermediate` (continue needs iterations) · `--maxsig` (turns a flat posterior into arbitrary,
-reference-biased poses; reported to help in crowded environments, but not verified on an in-cell 70S dataset, see
+reference-biased poses; reported to help in crowded environments, but not verified here, see
 lessons) · `--always_cc` (reported to help in crowded environments, but RELION 5.0.1 aborts in iteration 1 with
 "unexpectedly small, yet non-zero sigma2", relion #1179) ·
 `--preread_images` with `--scratch_dir` · `relion_refine_mpi` with `--denovo_3dref` (use
@@ -219,7 +224,8 @@ reference project or another user's folders.
 ## References
 
 - `references/relay.md` - the same stage through the Relay MCP server (EXECUTION_BACKEND=relay).
+- `references/classification.md` - 3D classification (fast K=1 alignment, no-align T sweep, selection, masks, controls).
 - `references/lessons.md` - the rules above with their symptoms and checks (export, layout, greyscale, hand, masks,
   measuring, shell traps in job scripts).
-- `references/worked-example-empiar10499.md` - the procedure on a public ribosome dataset.
+- `references/worked-example-empiar10499.md` - the procedure on a public ribosome dataset. Site/dataset-specific worked examples may exist as `references/worked-example-*.md`.
 - Script headers (`bash <script>.sbatch --help`, `"$CRYOET_PYTHON" <script>.py --help`) document every variable.
