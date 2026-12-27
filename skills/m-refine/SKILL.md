@@ -169,6 +169,11 @@ Monitoring: show the env file and the submit line, submit, record job ids; poll 
   `GUARD_REF_KIND=external`), or a held-out-particle reconstruction. Without one, use the RELION map with
   `GUARD_REF_KIND=relion RELION_RES=<A>`: only resolutions coarser than RELION_RES are scored and a caveat is printed.
   Switching guard maps mid-series: re-measure the iter-0 round on the new map first (`measure_halfmaps.py`).
+  A guard (and a measurement mask) fitted for one refinement is valid only in THAT refinement's frame: a second
+  refinement of the same complex (another dataset, a re-run from a shared reference) can sit a few degrees off after
+  coarse-binned refinement drifts. Symptom: own half-maps agree well but cross-FSC vs the reused guard collapses at
+  mid resolution while low resolution stays high. Check: small-angle rotational fit of the two RELION maps; re-fit
+  the guard on the new species grid rather than reusing it.
   Without ChimeraX, `scripts/fit_guard.py` fits an EMDB map onto the half-map grid in both hands (job, not login node);
   its docstring says when to reject an EMDB map (scale far off) and how to cut a subunit guard from a complex map.
 - **Box exactly 128 px = silent no-op.** Every series logs "Final score: 0", nothing is refined, the job "succeeds".

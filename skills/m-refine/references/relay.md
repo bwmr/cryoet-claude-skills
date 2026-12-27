@@ -104,6 +104,10 @@ M refinement fields -> MCore flags (Relay names on the left; same meaning as rec
      `DataDirectory`, relative `../<jobId>/` movie paths) need a prepared copy: a folder per tilt-series set with links to
      the raw movies plus an `average` link to the Motion & CTF job's `average/`, and XML copies whose `MoviePath` lines are
      ABSOLUTE paths into it (Import Warp metadata of those copies). Check every tilt resolves to both files first.
+     Relay-NATIVE chains (Motion & CTF -> ... -> CTF job, `../<Motion&CTF job>/<movie>.tiff`) need nothing: the tiff is
+     never in that folder, but Warp loads the per-movie XML there (`<movie>.xml`), whose own `DataDirectory` points at
+     the Frame-series data set folder with the raw movie. Check that chain (per-movie XML -> its DataDirectory -> tiff,
+     plus `average/<movie>.mrc`) instead of flagging the missing `../<job>/` tiff as a failure.
    - **Stored grid sizes.** Read the XMLs' `GridMovementX` / `GridVolumeWarpX` sizes before choosing grids: imported
      XMLs can already carry a non-zero image-warp field, and a different `RefineImageWarpGrid` resamples it (xml_diff
      ERROR). Use the stored size; choose freely only where the stored grid is 1x1.
