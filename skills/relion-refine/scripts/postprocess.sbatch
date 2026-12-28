@@ -18,6 +18,8 @@
 #   tasks; with 1 task it runs the serial relion_postprocess --locres, slower but correct). relion_postprocess refuses
 #   --auto_bfac together with --locres, so locres is a SEPARATE call that sharpens with --adhoc_bfac <the B-factor the
 #   global run fitted> (_rlnBfactorUsedForSharpening in <TAG>.star); override with LOCRES_BFAC.
+#   Local run (SCHEDULER=none): keep LOCRES_NP <= PHYSICAL cores (lscpu "Core(s) per socket" x sockets, not nproc):
+#   Open MPI counts cores, and asking for more ranks fails with "not enough slots" (global result is still written).
 # Env: MASK (required); JOBDIR (RELION job dir: HALF1/HALF2 default to run_half{1,2}_class001_unfil.mrc there) or
 #      HALF1 + HALF2; OUTDIR (default JOBDIR, else the dir of HALF1); TAG (output rootname, default postprocess);
 #      ANGPIX (default: _rlnImagePixelSize from DATA_STAR's optics table, DATA_STAR defaulting to $JOBDIR/run_data.star;
